@@ -46,10 +46,10 @@ def test_main_reports_config_error_with_exit_code_2(tmp_path):
 
 @pytest.mark.sanity
 def test_cli_run_list_show_compare(isolated_config):
-    first = run("run_tests.py", "run", "--config", isolated_config, "-a", "entes", "-n", "5", "-f", "50")
+    first = run("run_tests.py", "run", "--config", isolated_config, "-a", "entes", "-n", "5", "-f", "10")
     assert first.returncode == 0, first.stderr
     assert "PASSED" in first.stdout and "Archived" in first.stdout
-    run("run_tests.py", "run", "--config", isolated_config, "-a", "entes", "-n", "5", "-f", "50")
+    run("run_tests.py", "run", "--config", isolated_config, "-a", "entes", "-n", "5", "-f", "10")
 
     listed = run("run_tests.py", "list", "--config", isolated_config)
     run_ids = [line.split()[0] for line in listed.stdout.splitlines()[2:]]
@@ -63,7 +63,7 @@ def test_cli_run_list_show_compare(isolated_config):
 
 
 def test_cli_json_output_is_machine_readable(isolated_config):
-    result = run("run_tests.py", "run", "--config", isolated_config, "-n", "3", "-f", "50",
+    result = run("run_tests.py", "run", "--config", isolated_config, "-n", "3", "-f", "10",
                  "--json", "--no-save")
     assert result.returncode == 0, result.stderr
     data = json.loads(result.stdout)
@@ -82,7 +82,7 @@ def test_cli_usage_errors_exit_with_code_2(isolated_config, args, message):
 
 
 def test_cli_archive_merges_runs_into_another_directory(isolated_config, tmp_path):
-    run("run_tests.py", "run", "--config", isolated_config, "-a", "circutor", "-n", "3", "-f", "50")
+    run("run_tests.py", "run", "--config", isolated_config, "-a", "circutor", "-n", "3", "-f", "10")
     merged = run("run_tests.py", "archive", "--into", tmp_path / "archive", "--config", isolated_config)
     assert merged.returncode == 0 and "Merged 1 new run" in merged.stdout
     assert (tmp_path / "archive" / "index.jsonl").exists()

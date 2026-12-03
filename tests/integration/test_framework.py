@@ -26,7 +26,7 @@ def test_run_test_returns_the_same_schema_for_every_ammeter(framework, name):
     result = framework.run_test(name)
     assert set(result) == RESULT_KEYS
     assert result["ammeter"] == name and result["status"] == "passed"
-    assert len(result["samples"]) == 10
+    assert len(result["samples"]) == 5
     assert set(result["summary"]) == {"unit", "statistics", "timing", "consistency", "range"}
 
 
@@ -39,22 +39,22 @@ def test_run_all_samples_analyzes_and_archives_every_ammeter(framework):
     for run in runs.values():
         loaded = framework.store.load(run.run_id)
         assert loaded.summary == run.summary
-        assert loaded.metadata["plan"]["measurements_count"] == 10
+        assert loaded.metadata["plan"]["measurements_count"] == 5
 
 
 def test_metadata_describes_the_run(framework):
     run = framework.run("entes", tags=["smoke-demo"])
     meta = run.metadata
     assert meta["spec"]["command"] == "MEASURE_ENTES -get_data"
-    assert meta["plan"]["sampling_frequency_hz"] == 50
+    assert meta["plan"]["sampling_frequency_hz"] == 10
     assert meta["seed"] is not None and meta["emulated"] is True
     assert meta["tags"] == ["smoke-demo"]
     assert len(meta["config_hash"]) == 16 and meta["environment"]["python"]
 
 
 def test_plan_can_be_overridden_per_run(framework):
-    run = framework.run("circutor", plan=SamplingPlan.resolve(None, 0.2, 25))
-    assert len(run.samples) == 5
+    run = framework.run("circutor", plan=SamplingPlan.resolve(None, 0.3, 10))
+    assert len(run.samples) == 3
 
 
 def test_seeded_runs_are_reproducible(tmp_path):
@@ -87,7 +87,7 @@ def test_framework_works_without_context_manager(tmp_path):
 @pytest.mark.sanity
 def test_unreachable_device_fails_the_run_without_crashing(tmp_path, emulator_specs):
     """Real-device mode with nothing listening: every slot fails, the verdict says why."""
-    overrides = isolated_overrides(tmp_path / "results", count=3, frequency=20)
+    overrides = isolated_overrides(tmp_path / "results", count=3, frequency=10)
     overrides["emulators"]["autostart"] = False
     overrides["ammeters"] = {"entes": {"port": 1}}
     overrides["client"] = {"connect_timeout_seconds": 0.2, "retries": 0}

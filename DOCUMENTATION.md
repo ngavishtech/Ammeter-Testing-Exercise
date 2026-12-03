@@ -150,6 +150,7 @@ flowchart TB
 | D23 | **Python 3.11+ supported** | Claim 3.9+ | 3.9 and 3.10 are end-of-life. Only versions that CI actually tests are claimed. |
 | D24 | **Test isolation from the CI archive + tag-filtered publishing** | Trust every test to pass its own directory | Found in the first CI run: `AMMETER_RESULTS_DIR` (set for device runs) overrode the integration tests' temporary archive, so their runs were published. Two independent safeguards now prevent it. |
 | D25 | **Test failures become GitHub annotations** (conftest hook, no plugin) | Read raw logs | The failing test, file, line and message appear on the run and pull request, and through the public API. |
+| D26 | **Precise sleep (chunked sleep + final spin) in the real clock** | Plain `time.sleep`; full busy-wait | Plain sleep oversleeps by tens of ms on macOS (timer coalescing). A full busy-wait burns a CPU core. Short chunks keep every OS timer short, so it can't be delayed much, at ~2 % CPU. |
 
 ---
 
@@ -182,6 +183,7 @@ Each row was reproduced before the fix and is now covered by an automated regres
 | B14 | 🟠 | `client.py` | ≈ 15 ms per reading on Windows | Connect timeout uses `select()` on the timer tick | Blocking connect + I/O timeout (D4) |
 | B15 | 🟡 | `client.py` | A prefix of a valid command waited 2 s | Server can't know more bytes aren't coming | Client half-close (D2) |
 | B16 | 🟡 | `base_ammeter.py` *(found by the Phase 2 tests)* | An oversized request (> 4 KB) got "connection reset" instead of `ERROR` | Closing a socket with unread input makes TCP send RST | Half-close and bounded drain before closing |
+| B17 | 🟠 | `src/sampling/clock.py` *(found by CI on macOS)* | Slot starts 40–70 ms late on macOS runners; at 50 Hz slots were missed | macOS coalesces timers: a 90 ms `time.sleep` returned tens of ms late, and the slack grows with the requested duration | Precise sleep: short chunks (≤ 5 ms) + 1 ms final busy-wait. Measured locally: overshoot 0.39 ms → 0.003 ms, ~2 % CPU while waiting (D26) |
 | F1 | 🔴 | `test_framework.py` | `NameError: Dict` | Missing import | Import added |
 | F2 | 🔴 | environment | `ModuleNotFoundError: yaml` | Nothing installed | venv + trimmed requirements |
 | F3 | 🟠 | packages | No `__init__.py` files | Implicit namespace packages | Added |
@@ -262,6 +264,7 @@ The frequency ceiling is 1000 Hz, because one TCP round trip per reading bounds 
 
 **Precise timing (SAM-4):**
 - **Absolute deadlines:** slot *i* is scheduled at `t0 + i/f` on `time.perf_counter()` (monotonic, high resolution). Request latency never accumulates into drift (D14). A test runs 1,000 slots with 30 ms requests and checks the last slot starts exactly on time.
+- **Precise sleep:** `time.sleep` may return late because operating systems coalesce timers. CI showed 40–70 ms on macOS runners. The clock waits in short chunks and busy-waits only the final millisecond (B17, D26).
 - **Overrun:** a slot a full interval late is recorded as `missed` (policy `skip`, D15); a slot that is only partly late is read and its lateness appears as jitter.
 - **Measured, not assumed:** each slot stores scheduled time, actual start and latency. Reports show achieved frequency, frequency error and jitter p95. Typical local result: 10 Hz planned, 9.999 Hz achieved, jitter p95 ≈ 0.6 ms.
 - **Robust collection:** a failed reading is recorded with its status and the run continues. Ctrl+C returns partial results marked `aborted`.

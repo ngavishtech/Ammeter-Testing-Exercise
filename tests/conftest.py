@@ -104,9 +104,13 @@ def emulator_specs(project_config) -> Dict[str, AmmeterSpec]:
     manager.stop()
 
 
-def isolated_overrides(results_dir: Path, count: int = 10, frequency: float = 50,
+def isolated_overrides(results_dir: Path, count: int = 5, frequency: float = 10,
                        seed: int = TEST_SEED) -> dict:
-    """Config overrides for a self-contained framework: OS-assigned ports, temp archive."""
+    """Config overrides for a self-contained framework: OS-assigned ports, temp archive.
+
+    10 Hz on purpose: these tests verify the pipeline, not timing precision (that is
+    test_sampling_timing.py), so a slow CI runner must not turn them into timing tests.
+    """
     return {
         "ammeters": {name: {"port": 0} for name in ("greenlee", "entes", "circutor")},
         "emulators": {"seed": seed, "connection_timeout_seconds": 1},
