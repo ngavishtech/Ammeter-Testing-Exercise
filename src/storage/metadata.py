@@ -57,6 +57,6 @@ def environment() -> Dict[str, Any]:
 
 def relative_to_project(path: Path) -> str:
     try:
-        return str(Path(path).resolve().relative_to(PROJECT_ROOT))
+        return Path(path).resolve().relative_to(PROJECT_ROOT).as_posix()
     except ValueError:
-        return str(path)
+        return Path(path).as_posix()
