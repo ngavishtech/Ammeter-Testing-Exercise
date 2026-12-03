@@ -1,3 +1,0 @@
-WARNING  Ammeters.EntesAmmeter:base_ammeter.py:116 Unknown command b'GARBAGE' (7 bytes) from ('127.0.0.1', 39348)
-WARNING  Ammeters.EntesAmmeter:base_ammeter.py:116 Unknown command b'MEASURE_ENTES' (13 bytes) from ('127.0.0.1', 39362)
-WARNING  Ammeters.EntesAmmeter:base_ammeter.py:116 Unknown command b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...' (1024 bytes) from ('127.0.0.1', 39376)
