@@ -1,0 +1,74 @@
+{
+  "status": "passed",
+  "checks": [
+    {
+      "name": "success_rate",
+      "passed": true,
+      "detail": "100.0% of 20 slots OK (min 95%); 0 connection, 0 protocol, 0 missed"
+    },
+    {
+      "name": "min_valid_samples",
+      "passed": true,
+      "detail": "20 valid readings (min 2)"
+    },
+    {
+      "name": "values_in_expected_range",
+      "passed": true,
+      "detail": "0 reading(s) outside [0.001, 0.1]"
+    }
+  ],
+  "unit": "A",
+  "statistics": {
+    "count": 20,
+    "mean": 0.031517461741203484,
+    "median": 0.03838006322255806,
+    "std": 0.014416026846412466,
+    "min": 0.004459318988158227,
+    "max": 0.048663036480075555,
+    "range": 0.04420371749191733,
+    "cv_pct": 45.73980914067731,
+    "sem": 0.0032235215994040195,
+    "ci95_low": 0.02477063103365087,
+    "ci95_high": 0.03826429244875609,
+    "p05": 0.007340131167398928,
+    "p25": 0.019708202324450717,
+    "p75": 0.04277074943216092,
+    "p95": 0.046621351975464805,
+    "iqr": 0.023062547107710205,
+    "outliers": 0
+  },
+  "timing": {
+    "slots": 20,
+    "ok": 20,
+    "connection_errors": 0,
+    "protocol_errors": 0,
+    "missed": 0,
+    "success_rate": 1.0,
+    "planned_frequency_hz": 10.0,
+    "achieved_frequency_hz": 9.9999971842113,
+    "frequency_error_pct": 2.8157887008717356e-05,
+    "elapsed_s": 1.900381852999999,
+    "latency_mean_ms": 0.37804510000114533,
+    "latency_p95_ms": 0.4177069999954597,
+    "latency_max_ms": 0.42469900000696725,
+    "jitter_mean_ms": 0.0027585999986826093,
+    "jitter_p95_ms": 0.003379699993977248,
+    "jitter_max_ms": 0.0040199999942203135
+  },
+  "consistency": {
+    "drift_per_sample": 0.0005399250148906418,
+    "drift_pct_of_mean": 32.54886249139451,
+    "half_change_pct": 23.471963461727753,
+    "control_low": -0.011730618798033915,
+    "control_high": 0.07476554228044088,
+    "out_of_control": 0
+  },
+  "range": {
+    "expected": [
+      0.001,
+      0.1
+    ],
+    "out_of_range": 0,
+    "out_of_range_indexes": []
+  }
+}

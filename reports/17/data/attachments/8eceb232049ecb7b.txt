@@ -1,0 +1,20 @@
+Run ID                                   Status          Mean         Std      CV  Success
+20261203T075120136Z_greenlee_6b8df5b9    passed      0.265657    0.429279    162%     100%
+20261203T075557300Z_greenlee_ecd82830    passed      0.316581    0.499904    158%     100%
+20261203T075955076Z_greenlee_3f2e50bc    passed      0.459836     1.07583    234%     100%
+20261203T080238098Z_greenlee_2ae39fae    passed      0.656655     1.87131    285%     100%
+20261203T080536621Z_greenlee_d5304720    passed      0.420896    0.579498    138%     100%
+20261203T084741255Z_greenlee_be9148ed    passed      0.265653    0.267068    101%     100%
+20261203T084958349Z_greenlee_bbe18eba    passed      0.172556     0.23734    138%     100%
+20261203T085550543Z_greenlee_50da0f50    passed       2.63832     11.3189    429%     100%
+20261203T090814236Z_greenlee_72a768fb    passed      0.244716    0.265414    108%     100%
+20261203T093753618Z_greenlee_fe2f452a    passed      0.362494    0.495743    137%     100%
+20261203T093848706Z_greenlee_e6bc5191    passed      0.225087     0.28493    127%     100%
+20261203T094929710Z_greenlee_9f2c11dc    passed      0.163841    0.169711    104%     100%
+20261203T095904236Z_greenlee_6ef000d1    passed      0.130673    0.153031    117%     100%
+20261203T115647971Z_greenlee_12f12e55    passed      0.138582    0.232842    168%     100%
+20261203T121139935Z_greenlee_92ed1588    passed      0.180562    0.244189    135%     100%
+20261203T121814124Z_greenlee_23bf4f3c    passed      0.614658     1.39645    227%     100%
+20261203T134823171Z_greenlee_df51fa07    passed      0.155099    0.186718    120%     100%  <- this run
+
+Historical mean of run means: 0.453548 (std 0.604201, 16 runs); this run: 0.155099
