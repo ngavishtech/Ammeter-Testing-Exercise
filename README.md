@@ -51,6 +51,7 @@ python run_tests.py run -a entes --faults corrupted_data   # error simulation (p
 python run_tests.py scenarios                    # test scenarios defined in config
 python run_tests.py plot RUN_ID RUN_ID ...       # run charts + device comparison
 python run_tests.py plot --trend all             # measurement trend per device
+python run_tests.py accuracy                     # precision, model conformance, reference bench, reliability ranking
 python run_tests.py run --scenario resilience_outage   # run one (negative tests expect 'failed')
 python run_tests.py list [-a entes] [--status failed]
 python run_tests.py show RUN_ID [--samples]
@@ -80,6 +81,7 @@ with AmmeterTestFramework() as framework:
 - `emulators`, `client`: autostart, timeouts, retries, seed.
 - `error_simulation`: fault profiles (timeouts, resets, drops, garbage, NaN, spikes, outages, delays) and which ammeter gets which.
 - `scenarios`: named test scenarios (devices, plan, acceptance, faults, tags, expected verdict). A new test is a new entry here.
+- `accuracy`: theoretical model means, reference-bench levels, tolerance and error models, reliability weights.
 - `result_management`: archive directory (environment variable `AMMETER_RESULTS_DIR` overrides it), tags.
 
 ## Tests
@@ -87,7 +89,7 @@ with AmmeterTestFramework() as framework:
 ```sh
 pytest -m smoke                 # < 2 s: is the build alive?
 pytest -m "sanity and unit"     # targeted checks of one area
-pytest                          # full regression (about 55 s)
+pytest                          # full regression (about 60 s)
 pytest --alluredir=allure-results   # with Allure results
 ```
 Layers: `unit` (pure logic, fake clock), `component` (real sockets, OS-assigned ports), `integration` (framework and CLIs as subprocesses), `device` (archived acceptance runs per ammeter).
@@ -107,7 +109,7 @@ src/
   emulation/manager.py       start / ready / stop the emulators
   emulation/faults.py        error simulation: fault-injecting TCP proxy
   sampling/                  sampling plan (count / duration / frequency) and deadline sampler
-  analysis/                  statistics, timing quality, consistency, acceptance verdict
+  analysis/                  statistics, timing quality, consistency, acceptance verdict, accuracy assessment
   storage/                   run archive (run ID, metadata, index, compare, merge)
   reporting/console.py       run report, summary table, list, comparison
   reporting/plots.py         charts: run overview, device comparison, trend (optional matplotlib)

@@ -6,7 +6,7 @@ This document records what was built, what was fixed, and **why**: the conceptua
 |---|---|---|
 | 1 | Make the system work (PRE-2), minimize dependencies (PRE-3), harden the emulator infrastructure | ✅ Done (tag `phase-1`) |
 | 2 | Problem statement 1–4: unified API and reporting, sampling, analysis, result management; test suite; CI with Allure and a GitHub archive | ✅ Done |
-| 3 | Bonus challenges: error simulation ✅, configuration-driven scenarios ✅, visualization ✅, accuracy assessment | 🟡 In progress |
+| 3 | Bonus challenges: error simulation, configuration-driven scenarios, visualization, accuracy assessment | ✅ Done |
 
 **Conventions.** Requirement IDs refer to `Exam/ammeter-test-specification.md`:
 - `PRE-1..3`: Before You Start.
@@ -36,13 +36,14 @@ The one-page version. The rest of this document gives the evidence and reasoning
 8. **A plain-file archive.** JSON and CSV with an append-only index: zero dependencies, readable, publishable. Run IDs are time-sortable and globally unique.
 9. **GitHub as the archive.** Allure gives the single-run view and history trends, the `gh-pages` data branch is the permanent archive, and each CI run keeps its artifacts.
 10. **One runtime dependency (PyYAML).** Fewer installs, less supply-chain exposure (CON-2).
-11. **Tests built in.** Injected clock, seeds and OS-assigned ports keep the suite deterministic. The smoke, sanity and regression layers run on Windows, Linux and macOS.
+11. **Bonus challenges, all delivered (Phase 3).** Error simulation through a fault-injecting proxy, test scenarios defined in config (including negative tests), charts from a validated palette, and accuracy measured against a known reference with an explainable reliability ranking.
+12. **Tests built in.** Injected clock, seeds and OS-assigned ports keep the suite deterministic. The smoke, sanity and regression layers run on Windows, Linux and macOS.
 
 ## Deliverables Checklist
 
 | Deliverable | Where | Status |
 |---|---|---|
-| DEL-1 Complete Python implementation | `src/`, `Ammeters/`, `main.py`, `run_tests.py` | ✅ core (Phases 1–2); bonus features in Phase 3 |
+| DEL-1 Complete Python implementation | `src/`, `Ammeters/`, `main.py`, `run_tests.py` | ✅ core (Phases 1–2) and every bonus challenge (Phase 3) |
 | DEL-2 README with usage instructions | `README.md` | ✅ |
 | DEL-3 Sample test results | `sample_results/` (seeded session, list, compare); live [archive](https://ngavishtech.github.io/Ammeter-Testing-Exercise/) and [Allure report](https://ngavishtech.github.io/Ammeter-Testing-Exercise/allure/) | ✅ |
 | DEL-4 Brief documentation explaining design decisions | This section (brief) + §2.3 decision record (full) | ✅ |
@@ -184,6 +185,7 @@ flowchart TB
 | D29 | **Test scenarios as config, with expected verdicts** | Test cases in code; CLI recipes in docs | A reviewer reads the test definitions without reading code; adding a test is a config change; `expect` makes negative tests first-class; device tests and the published acceptance run are generated from the same definitions. |
 | D30 | **Charts as small multiples with entity colors from a validated palette; matplotlib as an optional extra** | seaborn/plotly; charts always on; dual-axis panels | One mature library, already the standard; static PNGs work in Allure, the archive and Pages; optional, so the core stays one dependency (CON-2). Validated colors and the no-dual-axis rule keep the charts honest and readable. |
 | D31 | **Versioned Allure reports (`/reports/<build>/`, newest 20) + `/allure/` as latest; build number in asset URLs** | Overwrite one report; rely on browser cache expiry | Found in review: Allure gives results new IDs on every generation, so links into a regenerated report returned 404, and cached chart images showed the previous publication. Versioned reports keep every link valid; versioned asset URLs make each publication visible immediately. |
+| D32 | **Accuracy = reference bench (errors in % of a known current) + real runs; reliability = weighted score with materiality floors** | Compare raw readings across devices; rank by real-run CV; plain min-max scoring | The devices share no truth and their ranges don't overlap, so only a known reference gives accuracy, and only % errors compare across devices. Emulator CV is signal spread, not instrument noise. Floors keep the ranking stable against immaterial differences. |
 
 ---
 
@@ -485,6 +487,29 @@ Faults      profile 'corrupted_data' injected: drop 3, error 4, nan 1 (32 reques
 - **CI-friendly:** headless `Agg` backend; the font is resolved once from what's installed, so Linux runners print no font warnings.
 - **Fast:** about 0.6 s one-time import, then about 0.3 s per run chart. The pipeline tests leave charts off to stay fast; charts have their own tests.
 
+### 6.4 Accuracy assessment (ACC-1..4)
+**The problem first:** the three emulators share no true current. Their readings are independent random draws, and their ranges do not even overlap (CIRCUTOR ≤ 0.1 A, ENTES ≥ 5 A). Comparing raw readings across devices would be meaningless. Accuracy (closeness to a *known true value*) needs a reference, and comparing devices needs errors **as a percentage of that reference**. The assessment (`src/analysis/accuracy.py`, `python run_tests.py accuracy`) therefore has four parts:
+
+| Part | Requirement | Method | Source |
+|---|---|---|---|
+| Precision | ACC-4 | CV, relative 95 % CI half-width, SEM per device | fresh real runs |
+| Model conformance | ACC-1 | run mean vs the device's theoretical mean (§1.2): bias % and z = (mean − model) / SEM, consistent if \|z\| ≤ 1.96 | fresh real runs |
+| Reference bench | ACC-2 | each device measures known currents at 10 / 50 / 90 % of its range through a seeded error model: `reading = I_ref·(1 + gain) + offset + noise`. Per device: bias %, noise SD %, RMSE %, worst error, % within tolerance (±2 %), and a least-squares fit that recovers gain and offset | simulated calibration bench |
+| Agreement between devices | ACC-1 | Bland–Altman on reading ÷ reference (mean difference, 95 % limits of agreement) for every pair | reference bench |
+| Most reliable method | ACC-3 | weighted score out of 100: accuracy = \|bench bias\|, precision = bench noise, availability = failed slots, timing = jitter p95. Weights are configurable, and the per-criterion penalty is shown | bench + real runs |
+
+**What a run shows** (`sample_results/accuracy_output.txt`, configured error models: Greenlee +0.5 % gain with 1.5 % noise; ENTES −2.5 % gain; CIRCUTOR a 0.5 mA offset):
+- **The bench recovers what was injected:** ENTES gain −2.5 % → fitted −2.5 %; CIRCUTOR offset 0.0005 → fitted 0.00055.
+- **ENTES** is very precise (0.5 % noise), but its gain error puts only ~12 % of readings inside the ±2 % class. That is a systematic error a calibration factor would fix.
+- **CIRCUTOR's** small fixed offset costs 4.6 % at the bottom of its range but 0.55 % at the top. Offset errors dominate low readings.
+- **Ranking:** Greenlee 76, ENTES 60, CIRCUTOR 36. Greenlee ranks first because its errors are random and centered; ENTES and CIRCUTOR carry systematic error.
+- **Why real-run CV doesn't decide the ranking:** on the emulators, CV measures the spread of the *emulated signal* (the inputs are random by design), not instrument noise. That's why Greenlee can show a 219 % CV and still rank first. The report states this explicitly.
+
+**Why it is built this way:**
+- **Simulated by necessity:** the bench is a simulated calibration rig because the emulators offer no shared truth. Its tests prove the *method*: injected gain and offset are recovered (exactly without noise, within tolerance with noise), and the ranking follows the configured errors. On real hardware the same functions take readings against a calibrated current source.
+- **Materiality floors:** plain min-max normalization turned a 0.2 ms jitter difference into the full timing penalty, so two runs ranked the same devices 76/59/25 and then 66/54/36. A floor per criterion (accuracy 0.5 %, precision 0.5 %, availability 1 %, timing 5 ms) makes immaterial differences cost proportionally little. Two fresh runs now score identically.
+- **Charts:** `accuracy.png` shows error per level with the tolerance band, plus the reliability ranking. `bland_altman.png` has one panel per pair. Limit labels sit *outside* the plot area, so they can never cover a data point (found in the visual review).
+
 ---
 
 ## 7. Test Strategy and Suite
@@ -497,17 +522,17 @@ Faults      profile 'corrupted_data' injected: drop 3, error 4, nan 1 (32 reques
 
 | Layer (marker) | What it exercises | Technique | Tests |
 |---|---|---|---|
-| `unit` | Pure logic: specs, plan resolution, sampler, clock, statistics, verdict, archive, reports, emulator formulas, fault profiles, scenarios, charts, CI hygiene | Fake clock, fake ammeter, temp directories | 162 |
+| `unit` | Pure logic: specs, plan resolution, sampler, clock, statistics, verdict, archive, reports, emulator formulas, fault profiles, scenarios, charts, accuracy math, CI hygiene | Fake clock, fake ammeter, temp directories | 182 |
 | `component` | Real sockets: protocol, Phase 1 regressions, unified API, real-clock timing, fault proxy | Emulators on OS-assigned ports (parallel-safe) | 42 |
-| `integration` | Framework end to end; `main.py` and `run_tests.py` as subprocesses | Isolated configs (port 0, temp archive) | 27 |
-| `device` | Archived acceptance runs per ammeter + cross-device summary; error-simulation runs per fault profile; one test per config scenario | Allure attachments, archive trends, injected-vs-observed checks | 16 |
-| **total** | | | **247** (≈ 55 s locally; the matrix jobs skip `device`) |
+| `integration` | Framework end to end; `main.py` and `run_tests.py` as subprocesses | Isolated configs (port 0, temp archive) | 28 |
+| `device` | Archived acceptance runs per ammeter + cross-device summary; error-simulation runs per fault profile; one test per config scenario; accuracy assessment | Allure attachments, archive trends, injected-vs-observed checks | 17 |
+| **total** | | | **269** (≈ 60 s locally; the matrix jobs skip `device`) |
 
 | Suite | Purpose | Contents | Runtime | When |
 |---|---|---|---|---|
-| **Smoke** (`-m smoke`) | Is the build alive and wired? Broad and shallow. | Config loads; every device answers through the unified API; one run per device returns the full schema; `main.py` works (including on a cp1252 console); core statistics; archive round trip; transparent fault proxy, valid scenarios, run chart renders | 28 tests, ≈ 1 s | Every push and PR; gates everything else |
-| **Sanity** (`-m sanity`, combine with an area marker) | Does the changed area work correctly? Narrow and deep. | Plan conflicts, drift-free scheduling, failure recording, verdict rules, run-ID uniqueness, comparison, CLI run/list/show/compare, unreachable device, every fault type and profile, negative scenarios, chart markers | 32 tests | After a change to a specific area |
-| **Regression** (all) | Did anything that used to work break, on any platform? | Everything, including every Phase 1 fix and the statistical fidelity of each emulator | 247 tests | CI on every push (3 OS × 2 Python versions), nightly |
+| **Smoke** (`-m smoke`) | Is the build alive and wired? Broad and shallow. | Config loads; every device answers through the unified API; one run per device returns the full schema; `main.py` works (including on a cp1252 console); core statistics; archive round trip; transparent fault proxy, valid scenarios, run chart renders, noise-free bench recovery | 29 tests, ≈ 1 s | Every push and PR; gates everything else |
+| **Sanity** (`-m sanity`, combine with an area marker) | Does the changed area work correctly? Narrow and deep. | Plan conflicts, drift-free scheduling, failure recording, verdict rules, run-ID uniqueness, comparison, CLI run/list/show/compare, unreachable device, every fault type and profile, negative scenarios, chart markers, accuracy method and ranking | 40 tests | After a change to a specific area |
+| **Regression** (all) | Did anything that used to work break, on any platform? | Everything, including every Phase 1 fix and the statistical fidelity of each emulator | 269 tests | CI on every push (3 OS × 2 Python versions), nightly |
 
 ### 7.3 Determinism and flakiness policy
 - **Seeds:** used for value assertions (B7 made this possible).
@@ -617,7 +642,7 @@ EntesAmmeter: Cannot listen on 127.0.0.1:5001 - [WinError 10048] ...            
 | ANA-B1 | Visualization (bonus) | ✅ | §6.3 |
 | ANA-B2 | Performance consistency (bonus) | ✅ | §5.4 consistency + timing metrics |
 | RES-1..3 | Run ID, metadata, retrieval and comparison | ✅ | §5.6, §5.7 |
-| ACC-1..4 | Accuracy assessment (bonus) | 🔜 | Phase 3: precision ranking, bias vs. model, reference injection |
+| ACC-1..4 | Accuracy assessment (bonus) | ✅ | §6.4: precision, model conformance, reference bench, Bland–Altman, reliability ranking |
 | EVA-1..5 | Quality, flexibility, error handling, reporting, extensibility | ✅ | §2, §5, §6, §7 |
 | BON-1 | Error simulation | ✅ | §6.1 |
 | BON-2 | Advanced visualization | ✅ | §6.3: control charts, log-scale distributions, scale-free device comparison, archive trends; in Allure, the archive and Pages |
@@ -639,9 +664,7 @@ EntesAmmeter: Cannot listen on 127.0.0.1:5001 - [WinError 10048] ...            
 - **Normality assumption:** Student-t CIs assume roughly normal data (see the note in §5.4).
 - **CIRCUTOR units:** the output omits the Rogowski scale factor (§1.3).
 
-**Phase 3 (bonus challenges):**
-- **Accuracy assessment (ACC-1..4):**
-  - precision ranking by CV and CI width;
-  - bias against each device's theoretical model;
-  - a reference-injection mode where every device "measures" a known current, giving real relative accuracy, Bland–Altman agreement and a reliability score.
-- **Error simulation (BON-1):** a fault injector (timeouts, drops, garbage replies, spikes, outages) to demonstrate the error-handling paths end to end.
+**Next steps (beyond the exercise):**
+- **Accuracy on real hardware:** replace the simulated bench with readings against a calibrated current source; the same functions apply.
+- **Bootstrap confidence intervals:** for skewed devices (Greenlee), where the Student-t interval is a poor fit.
+- **Parallel tests:** run the suite with `pytest-xdist`. Ports are OS-assigned, so tests are already parallel-safe.
