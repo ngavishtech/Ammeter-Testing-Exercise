@@ -1,0 +1,158 @@
+"""Command line for the ammeter testing framework.
+
+    python run_tests.py run                          # every ammeter, plan from config.yaml
+    python run_tests.py run -a entes -n 50 -f 25     # one ammeter, 50 readings at 25 Hz
+    python run_tests.py run -d 10 -f 5 --seed 7      # 10 s at 5 Hz, reproducible readings
+    python run_tests.py run --json                   # machine-readable results on stdout
+    python run_tests.py list [-a entes] [--status failed] [--limit 20]
+    python run_tests.py show RUN_ID [--samples]
+    python run_tests.py compare RUN_ID RUN_ID [...]  # first run is the baseline
+    python run_tests.py archive --into DIR           # merge local runs into another archive
+
+Exit codes: 0 = every run passed (or degraded within limits), 1 = a run failed or was aborted,
+2 = configuration / usage error, 3 = an emulator or device could not be started.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import sys
+from pathlib import Path
+from typing import List, Optional
+
+from src.core.models import RunStatus
+from src.reporting.console import (format_comparison, format_run, format_runs_list, format_samples,
+                                    format_summary_table)
+from src.storage.metadata import relative_to_project
+from src.storage.result_store import ResultStore, RunNotFoundError
+from src.testing.test_framework import AmmeterTestFramework
+from src.utils.config import ConfigError
+
+EXIT_OK, EXIT_TEST_FAILED, EXIT_CONFIG_ERROR, EXIT_STARTUP_ERROR = 0, 1, 2, 3
+
+
+def build_overrides(args: argparse.Namespace) -> dict:
+    overrides: dict = {}
+    if any(v is not None for v in (args.count, args.duration, args.frequency)):
+        # CLI sampling options replace the whole triad, so they never conflict with config values.
+        overrides.setdefault("testing", {})["sampling"] = {
+            "measurements_count": args.count, "total_duration_seconds": args.duration,
+            "sampling_frequency_hz": args.frequency}
+    if args.seed is not None:
+        overrides["emulators"] = {"seed": args.seed}
+    return overrides
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    with AmmeterTestFramework(args.config, overrides=build_overrides(args),
+                              results_dir=args.results_dir) as framework:
+        runs = framework.run_all(args.ammeter, save=not args.no_save, tags=args.tag)
+        if args.json:
+            print(json.dumps({name: run.to_dict(include_samples=args.samples)
+                              for name, run in runs.items()}, indent=2, default=str))
+        else:
+            for run in runs.values():
+                path = None if args.no_save else relative_to_project(framework.store.run_dir(run.run_id))
+                print(format_run(run, path), end="\n\n")
+            print(format_summary_table(runs.values()))
+    failed = [r for r in runs.values() if r.status in (RunStatus.FAILED, RunStatus.ABORTED)]
+    return EXIT_TEST_FAILED if failed else EXIT_OK
+
+
+def _store(args: argparse.Namespace) -> ResultStore:
+    if args.results_dir:
+        return ResultStore(Path(args.results_dir))
+    return AmmeterTestFramework(args.config).store
+
+
+def cmd_list(args: argparse.Namespace) -> int:
+    print(format_runs_list(_store(args).list_runs(args.ammeter, args.status, args.limit)))
+    return EXIT_OK
+
+
+def cmd_show(args: argparse.Namespace) -> int:
+    run = _store(args).load(args.run_id)
+    if args.json:
+        print(json.dumps(run.to_dict(include_samples=args.samples), indent=2, default=str))
+    else:
+        print(format_run(run))
+        if args.samples:
+            print()
+            print(format_samples(run))
+    return EXIT_OK
+
+
+def cmd_compare(args: argparse.Namespace) -> int:
+    print(format_comparison(_store(args).compare(args.run_ids)))
+    return EXIT_OK
+
+
+def cmd_archive(args: argparse.Namespace) -> int:
+    added = ResultStore(Path(args.into)).merge_from(_store(args))
+    print(f"Merged {added} new run(s) into {args.into}")
+    return EXIT_OK
+
+
+def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--config", default="config/config.yaml", help="YAML configuration")
+    common.add_argument("--results-dir", help="archive directory (default: config / AMMETER_RESULTS_DIR)")
+    common.add_argument("-v", "--verbose", action="store_true", help="debug logging")
+
+    parser = argparse.ArgumentParser(description="Ammeter testing framework")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    run = sub.add_parser("run", parents=[common], help="sample, analyze and archive test runs")
+    run.add_argument("-a", "--ammeter", action="append", help="ammeter name (repeatable; default all)")
+    run.add_argument("-n", "--count", type=int, help="number of measurements")
+    run.add_argument("-d", "--duration", type=float, help="total test duration in seconds")
+    run.add_argument("-f", "--frequency", type=float, help="sampling frequency in Hz")
+    run.add_argument("--seed", type=int, help="seed for reproducible emulator readings")
+    run.add_argument("--tag", action="append", help="label stored with the run (repeatable)")
+    run.add_argument("--no-save", action="store_true", help="do not archive the runs")
+    run.add_argument("--json", action="store_true", help="print results as JSON")
+    run.add_argument("--samples", action="store_true", help="include samples in --json output")
+    run.set_defaults(func=cmd_run)
+
+    lst = sub.add_parser("list", parents=[common], help="list archived runs (newest first)")
+    lst.add_argument("-a", "--ammeter")
+    lst.add_argument("--status", choices=[s.value for s in RunStatus])
+    lst.add_argument("--limit", type=int, default=20)
+    lst.set_defaults(func=cmd_list)
+
+    show = sub.add_parser("show", parents=[common], help="show one archived run")
+    show.add_argument("run_id")
+    show.add_argument("--samples", action="store_true", help="include every sample")
+    show.add_argument("--json", action="store_true")
+    show.set_defaults(func=cmd_show)
+
+    cmp_ = sub.add_parser("compare", parents=[common], help="compare archived runs")
+    cmp_.add_argument("run_ids", nargs="+")
+    cmp_.set_defaults(func=cmd_compare)
+
+    arc = sub.add_parser("archive", parents=[common], help="merge local runs into another archive")
+    arc.add_argument("--into", required=True)
+    arc.set_defaults(func=cmd_archive)
+    return parser.parse_args(argv)
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+    args = parse_args(argv)
+    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.WARNING, stream=sys.stderr,
+                        format="%(asctime)s %(levelname)-7s [%(threadName)s] %(name)s: %(message)s")
+    try:
+        return args.func(args)
+    except (ConfigError, RunNotFoundError) as exc:
+        logging.getLogger("run_tests").error("%s", exc)
+        return EXIT_CONFIG_ERROR
+    except (OSError, TimeoutError) as exc:
+        logging.getLogger("run_tests").error("Startup failed: %s", exc)
+        return EXIT_STARTUP_ERROR
+
+
+if __name__ == "__main__":
+    sys.exit(main())

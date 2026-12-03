@@ -41,6 +41,7 @@ ammeters:
     expected_range: [0.001, 0.1]        # 10 x V 0.1..1 V x dt 1..10 ms
 
 emulators:
+  autostart: true                   # start the emulators automatically (false = real devices)
   startup_timeout_seconds: 5        # max wait for every emulator to be listening
   connection_timeout_seconds: 2     # server side: max wait for a client to send its command
   seed: NULL                        # integer -> reproducible readings; NULL -> random every run

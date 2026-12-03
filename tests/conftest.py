@@ -79,3 +79,28 @@ def emulator_specs(project_config) -> Dict[str, AmmeterSpec]:
     live = manager.start()
     yield live
     manager.stop()
+
+
+def isolated_overrides(results_dir: Path, count: int = 10, frequency: float = 50,
+                       seed: int = TEST_SEED) -> dict:
+    """Config overrides for a self-contained framework: OS-assigned ports, temp archive."""
+    return {
+        "ammeters": {name: {"port": 0} for name in ("greenlee", "entes", "circutor")},
+        "emulators": {"seed": seed, "connection_timeout_seconds": 1},
+        "testing": {"sampling": {"measurements_count": count, "total_duration_seconds": None,
+                                 "sampling_frequency_hz": frequency}},
+        "result_management": {"results_dir": str(results_dir)},
+    }
+
+
+@pytest.fixture
+def isolated_config(tmp_path, project_config) -> Path:
+    """A config file for subprocess tests (main.py / run_tests.py): ports 0, temp archive."""
+    import yaml
+
+    from src.utils.config import deep_merge
+
+    config = deep_merge(project_config, isolated_overrides(tmp_path / "results"))
+    path = tmp_path / "config.yaml"
+    path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    return path

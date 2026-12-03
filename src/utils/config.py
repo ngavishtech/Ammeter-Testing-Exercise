@@ -30,3 +30,17 @@ def load_config(config_path: Union[str, Path]) -> Dict:
     if not isinstance(data, dict):
         raise ConfigError(f"Config file {path} is empty or not a mapping")
     return data
+
+
+def deep_merge(base: Dict, override: Dict) -> Dict:
+    """Return ``base`` updated recursively with ``override`` (neither input is modified).
+
+    A ``None`` in ``override`` replaces the base value: it means "explicitly unset".
+    """
+    merged = dict(base)
+    for key, value in (override or {}).items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = deep_merge(merged[key], value)
+        else:
+            merged[key] = value
+    return merged
