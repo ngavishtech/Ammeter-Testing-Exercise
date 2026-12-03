@@ -1,0 +1,8 @@
+WARNING  src.sampling.sampler:sampler.py:88 entes slot 0: Non-numeric response from 127.0.0.1:44093: '#\x00garbled\ufffd'
+WARNING  src.sampling.sampler:sampler.py:88 entes slot 1: Non-finite value from 127.0.0.1:44093: 'nan'
+WARNING  src.sampling.sampler:sampler.py:88 entes slot 3: Empty response from 127.0.0.1:44093 for command b'MEASURE_ENTES -get_data'
+WARNING  src.sampling.sampler:sampler.py:88 entes slot 4: Non-numeric response from 127.0.0.1:44093: '#\x00garbled\ufffd'
+WARNING  src.sampling.sampler:sampler.py:88 entes slot 12: Non-finite value from 127.0.0.1:44093: 'nan'
+WARNING  src.sampling.sampler:sampler.py:88 entes slot 16: Non-finite value from 127.0.0.1:44093: 'nan'
+WARNING  src.sampling.sampler:sampler.py:88 entes slot 19: 127.0.0.1:44093 rejected command b'MEASURE_ENTES -get_data': 'ERROR: simulated fault'
+WARNING  src.sampling.sampler:sampler.py:88 entes slot 23: Non-finite value from 127.0.0.1:44093: 'nan'

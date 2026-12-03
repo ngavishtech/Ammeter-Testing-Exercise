@@ -1,0 +1,2 @@
+WARNING  src.sampling.sampler:sampler.py:88 fake slot 1: refused
+WARNING  src.sampling.sampler:sampler.py:88 fake slot 2: garbage
