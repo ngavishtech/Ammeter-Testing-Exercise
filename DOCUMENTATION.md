@@ -1,12 +1,12 @@
 # Ammeter Testing Framework: Solution Documentation
 
-This document records what was built, what was fixed, and **why**: the conceptual, architectural and technical reasoning behind every decision. It grows with each phase.
+This document records what was built, what was fixed, and **why**: the conceptual, architectural and technical reasoning behind every decision. Each phase is a tagged, reviewable set of commits.
 
 | Phase | Scope | Status |
 |---|---|---|
-| 1 | Make the system work (PRE-2), minimize dependencies (PRE-3), harden the emulator infrastructure | ✅ Done |
-| 2 | Test strategy and automated tests | 🔜 Next |
-| 3+ | Sampling, analysis, result management, accuracy, visualization | 🔜 Planned |
+| 1 | Make the system work (PRE-2), minimize dependencies (PRE-3), harden the emulator infrastructure | ✅ Done (tag `phase-1`) |
+| 2 | Problem statement 1–4: unified API and reporting, sampling, analysis, result management; test suite; CI with Allure and a GitHub archive | ✅ Done |
+| 3 | Bonus challenges: accuracy assessment (ACC), visualization, error simulation | 🔜 Planned |
 
 **Conventions.** Requirement IDs refer to `Exam/ammeter-test-specification.md`:
 - `PRE-1..3`: Before You Start.
@@ -27,11 +27,13 @@ Status marks: ✅ done · 🟡 partial · 🔜 planned.
 ## Contents
 1. [Understanding the Problem](#1-understanding-the-problem)
 2. [Architecture Concept](#2-architecture-concept)
-3. [Phase 1: Making the System Work (PRE-2)](#3-phase-1--making-the-system-work-pre-2)
+3. [Phase 1: Making the System Work (PRE-2)](#3-phase-1-making-the-system-work-pre-2)
 4. [Dependencies (PRE-3)](#4-dependencies-pre-3)
-5. [What the System Produces: Output Examples](#5-what-the-system-produces--output-examples)
-6. [Requirement Coverage Status](#6-requirement-coverage-status)
-7. [Known Limitations and Next Steps](#7-known-limitations-and-next-steps)
+5. [Phase 2: The Problem Statement, Item by Item](#5-phase-2-the-problem-statement-item-by-item)
+6. [Test Strategy and Suite](#6-test-strategy-and-suite)
+7. [What the System Produces: Output Examples](#7-what-the-system-produces-output-examples)
+8. [Requirement Coverage Status](#8-requirement-coverage-status)
+9. [Known Limitations and Next Steps](#9-known-limitations-and-next-steps)
 
 ---
 
@@ -58,17 +60,17 @@ Each emulator models a different physical sensing principle. Every reading is co
 | ENTES | 5001 | `MEASURE_ENTES -get_data` | Hall effect | I = B · K | B ∈ [0.01, 0.1] T, K ∈ [500, 2000] | 5 – 200 A | 68.75 A |
 | CIRCUTOR | 5002 | `MEASURE_CIRCUTOR -get_measurement` | Rogowski integration | I = Σ Vᵢ · dt (10 samples) | Vᵢ ∈ [0.1, 1] V, dt ∈ [1, 10] ms | 0.001 – 0.1 A | ≈ 0.0303 A |
 
-Theoretical means are derived from the input distributions: E[V/R] = E[V]·E[1/R] = 5.5 · ln(1000)/99.9; E[B·K] = E[B]·E[K]; E[ΣV·dt] = 10 · E[V] · E[dt]. Measured over 50,000 readings each: 0.3725 A, 69.09 A and 0.0303 A, all consistent with the theory.
+Theoretical means are derived from the input distributions: E[V/R] = E[V]·E[1/R] = 5.5 · ln(1000)/99.9; E[B·K] = E[B]·E[K]; E[ΣV·dt] = 10 · E[V] · E[dt]. They are verified automatically: a test checks that each theoretical mean lies within the 99.9 % confidence interval of 20,000 readings.
 
 ### 1.3 What this means for testing
 These observations shape every later design decision:
 
 1. **The interface is a contract, and the contract must be single-sourced.** A device is defined by host, port, command and response format. The original code had three conflicting versions of that contract: the README, `main.py` and the CIRCUTOR emulator. That conflict was the main reason nothing worked. The README is treated as the authoritative contract, and `config/config.yaml` is the single place the code reads it from.
-2. **A device's "truth" is a distribution, not a value.** Each reading is an independent random draw, so tests cannot assert exact values. They assert **ranges** (every reading within the device's physical bounds) and **distribution properties** (sample mean consistent with the theoretical mean, within a confidence interval). Reproducibility comes from seeding, which the original code did not support correctly (§3.2, B7).
-3. **The three meters do not measure a common quantity.** Their readings come from independent random inputs in ranges that differ by about 2,000×. Comparing them is meaningful only through **scale-free precision metrics** (for example, coefficient of variation) and through **conformance to each device's own model**. Real *accuracy*, meaning closeness to a true value, requires a known reference. That is planned as a reference-injection mode in the accuracy phase (ACC-2).
-4. **Distribution shapes differ.** Greenlee's V/R is strongly right-skewed (median ≈ 0.10 A against a mean ≈ 0.37 A, coefficient of variation > 200 %). Mean and standard deviation alone describe it poorly, so robust statistics (median, IQR, percentiles) are reported alongside them.
-5. **Timing is a quality attribute of the test system itself.** Each reading costs one TCP round trip. The measured cost (≈ 0.3 ms on loopback) sets the upper bound for sampling frequency (SAM-3/4). Phase 1 found and removed a hidden 15 ms per-reading penalty (§3.2, B14).
-6. **CIRCUTOR's unit is a simplification.** A real Rogowski coil outputs v = M·dI/dt, so I = (1/M)∫v dt. The emulator omits the 1/M scale, so its output is strictly V·s. It is kept unchanged (CON-1: use the existing infrastructure) and documented here.
+2. **A device's "truth" is a distribution, not a value.** Each reading is an independent random draw, so tests cannot assert exact values. They assert **ranges** (every reading within the device's physical bounds) and **distribution properties** (sample mean consistent with the theoretical mean). Reproducibility comes from seeding.
+3. **The three meters do not measure a common quantity.** Their readings come from independent random inputs in ranges that differ by about 2,000×. Comparing them is meaningful only through **scale-free metrics** (for example, coefficient of variation) and **conformance to each device's own model**. Real *accuracy*, meaning closeness to a true value, requires a known reference. That is the planned accuracy phase (ACC-2).
+4. **Distribution shapes differ.** Greenlee's V/R is strongly right-skewed (median ≈ 0.10 A against a mean ≈ 0.37 A, coefficient of variation > 200 %). Mean and standard deviation alone describe it poorly, so robust statistics (median, IQR, percentiles) are always reported alongside them.
+5. **Timing is a quality attribute of the test system itself.** Each reading costs one TCP round trip (≈ 0.3–1 ms on loopback), which sets the upper bound for sampling frequency (SAM-3/4). Phase 1 found and removed a hidden 15 ms per-reading penalty (B14).
+6. **CIRCUTOR's unit is a simplification.** A real Rogowski coil outputs v = M·dI/dt, so I = (1/M)∫v dt. The emulator omits the 1/M scale, so its output is strictly V·s. It is kept unchanged (CON-1) and documented here.
 
 ---
 
@@ -78,290 +80,416 @@ These observations shape every later design decision:
 
 | Principle | What it means here | Why |
 |---|---|---|
-| **Contract-first, single source of truth** | Ports, commands and hosts live only in `config/config.yaml`. Code never hard-codes them. | The original failure was contract drift between three places. One source removes that class of bug, and adding a device becomes a config change (EVA-2, BON-3). |
-| **Minimal, documented change to existing infrastructure** | Emulator formulas and the wire protocol are unchanged. Only defects were fixed, each one listed in §3.2. | CON-1 asks us to use the existing infrastructure and explain every fix. Reviewers can verify each change against the original commit. |
-| **Fail loudly, never silently** | Typed exceptions, explicit `ERROR` replies, bind failures surfaced, non-zero exit codes. | The original code failed silently in three ways (closed connections, dead daemon threads, `None` results). In a test system, a silent failure is worse than a crash because it produces false confidence. |
-| **Testability by design** | Seedable RNG, port `0` (OS-assigned port), `wait_until_ready()` and `stop()` lifecycle hooks. | Lets automated tests run deterministically, in parallel and without fixed sleeps. Built into the design rather than retrofitted. |
-| **Standard library first** | Only PyYAML is a third-party dependency. | CON-2. Fewer dependencies mean fewer install problems across platforms and less supply-chain exposure. |
-| **Cross-platform by default** | `127.0.0.1`, `pathlib`, UTF-8-safe output, OS-specific socket options, LF line endings. | CON-3. Two of the defects found (B3, B14) were Windows-specific and invisible on Linux. |
-| **Separate the device side from the analysis side** | `Ammeters/` = device emulation + wire client. `src/` = framework (config, logging, later sampling and analysis). | The framework must work unchanged against real hardware. Only the transport layer knows about sockets. |
+| **Contract-first, single source of truth** | Ports, commands, ranges and plans live only in `config/config.yaml`. | The original failure was contract drift. One source removes that class of bug, and adding a device becomes a config change (EVA-2, BON-3). |
+| **Minimal, documented change to existing infrastructure** | Emulator formulas and the wire protocol are unchanged. Only defects were fixed, each one logged in §3.2. | CON-1. Reviewers can verify each change against the original commit. |
+| **Fail loudly, never silently** | Typed exceptions, explicit `ERROR` replies, named acceptance checks, distinct exit codes. | In a test system, a silent failure is worse than a crash because it produces false confidence. The original code failed silently in three ways. |
+| **Measure, don't assume** | Every slot records scheduled time, actual start and latency. Timing quality is part of every report. | "Ensure precise timing" (SAM-4) is only credible when it is measured and reported. |
+| **Testability by design** | Injected clock, seedable RNG, OS-assigned ports, readiness and stop hooks. | Deterministic, parallel-safe tests without fixed sleeps. Built into the design rather than retrofitted. |
+| **Standard library first** | Runtime needs only PyYAML. | CON-2: fewer install problems across platforms and less supply-chain exposure. |
+| **Cross-platform by default** | `127.0.0.1`, `pathlib`, UTF-8-safe output, OS-specific socket options, LF line endings, CI on 3 OSes. | CON-3. Two Phase 1 defects (B3, B14) were Windows-only. |
+| **Layers with one direction of dependency** | devices → sampling → analysis → storage → reporting, joined by the façade. | Each layer is replaceable and testable alone. Only `devices` knows about sockets, so real hardware needs no change elsewhere. |
 
-### 2.2 Component view: current state (Phase 1)
+### 2.2 Component view
 
 ```mermaid
 flowchart TB
-  CFG[("config/config.yaml<br>device contract, timeouts, seed")] --> MAIN
-  MAIN["main.py<br>CLI, registry name→class,<br>lifecycle, result table, exit codes"]
-  MAIN -->|start + wait_until_ready / stop| EMU
-  MAIN -->|request_current_from_ammeter| CL["Ammeters/client.py<br>returns float, typed errors"]
-  CL <-->|TCP: command → value / ERROR| EMU
-  subgraph EMU["Emulators (Ammeters/)"]
-    BASE["base_ammeter.py<br>server, timeouts, error reply,<br>readiness, stop, per-instance RNG"]
-    G[Greenlee] --> BASE
-    E[ENTES] --> BASE
-    C[CIRCUTOR] --> BASE
-  end
-  MAIN --> LOGS["logging → stderr"]
-  MAIN --> OUT["result table → stdout"]
+  CLI["run_tests.py / main.py<br>CLI, exit codes"] --> FW
+  CFG[("config/config.yaml")] --> FW
+  FW["AmmeterTestFramework<br>(façade: run_test / run / run_all)"]
+  FW --> REG["devices: registry + Ammeter.read()"]
+  FW --> EM["emulation: EmulatorManager"]
+  FW --> SMP["sampling: SamplingPlan + deadline Sampler"]
+  SMP --> REG
+  REG <-->|TCP| EMU["Ammeters/ emulators<br>(existing infrastructure)"]
+  EM --> EMU
+  FW --> AN["analysis: statistics, timing,<br>consistency, acceptance verdict"]
+  FW --> ST["storage: ResultStore<br>run ID, metadata, index, compare, merge"]
+  FW --> RP["reporting: console / JSON"]
+  ST --> GH["CI: Allure report + gh-pages archive"]
 ```
 
-### 2.3 Component view: target (later phases)
-The framework grows behind the façade already present in the skeleton, `AmmeterTestFramework.run_test(ammeter_type) -> Dict`. Each phase adds a layer without changing the ones below it:
-
-| Component | Responsibility | Requirements | Status |
+| Layer | Module | Responsibility | Requirements |
 |---|---|---|---|
-| Config loader + validation | Load, validate, apply defaults and CLI overrides | BON-3, EVA-3 | 🟡 loading + basic validation done |
-| Device registry + client | One interface for every meter; typed errors | API-1 | 🟡 client done; registry in `main.py` |
-| Emulator lifecycle | Start, readiness, stop, startup errors | PRE-2, EVA-3 | ✅ |
-| Sampler | Count / duration / frequency, deadline-based timing, jitter metrics | SAM-1..4 | 🔜 |
-| Analyzer | Mean, median, std, min, max, plus robust and consistency metrics | ANA-1..4, ANA-B2 | 🔜 |
-| Result store | Unique run ID, metadata, retrieval and comparison | RES-1..3 | 🔜 |
-| Reporter / visualizer | Consistent console and JSON output; plots | API-2, EVA-4, ANA-B1, BON-2 | 🔜 |
-| Fault injector | Error simulation | BON-1 | 🔜 |
-| Accuracy assessor | Precision, model conformance, reference comparison | ACC-1..4 | 🔜 |
+| Models | `src/core/models.py` | One result schema for every device | API-2 |
+| Devices | `src/devices/` | `Ammeter.read() -> float`; registry and validation from config; retry policy | API-1, EVA-3 |
+| Emulation | `src/emulation/manager.py` | Start, readiness, stop; OS-assigned ports | PRE-2, EVA-3 |
+| Sampling | `src/sampling/` | Count / duration / frequency resolution; deadline scheduling; per-slot timing | SAM-1..4 |
+| Analysis | `src/analysis/` | Statistics, timing quality, consistency, verdict | ANA-1..4, ANA-B2 |
+| Storage | `src/storage/` | Run ID, metadata, index, retrieval, comparison, archive merge | RES-1..3 |
+| Reporting | `src/reporting/console.py` | Run report, cross-device table, list, comparison | API-2, EVA-4 |
+| Façade | `src/testing/test_framework.py` | The unified testing interface | API-1, API-2 |
+| CLI | `run_tests.py`, `main.py` | Human and CI entry points | EVA-4, BON-3 |
+| CI | `.github/workflows/ci.yml` | Gates, OS matrix, Allure, publication | CON-3, RES-3 |
 
-### 2.4 Decision record
+### 2.3 Decision record
 
 | ID | Decision | Alternatives considered | Why this one |
 |---|---|---|---|
-| D1 | **The README is the contract.** Fix the CIRCUTOR emulator's command (drop the stray ` -current`) and align ports to 5000–5002. | Make the client send `-current`; keep `main.py`'s ports | The README is the published interface and what the spec tells us to read first. Fixing code to match documentation is the safer default than the reverse. Since commands now live in config, the other interpretation is still a one-line config change. |
-| D2 | **Keep the wire protocol; add an `ERROR` reply and a client half-close.** | Newline-framed protocol; JSON messages | Backward compatible with the original emulators and any existing client. The half-close is standard TCP and gives an unambiguous end of request without changing the message format. |
-| D3 | **Per-instance `random.Random(seed)`** instead of `random.seed(time.time())` on the global generator | Keep the global RNG; seed only in tests | The global RNG was shared by all three emulators. Re-seeding from a 15.6 ms Windows clock made instances repeat each other's sequences (9 unique values out of 5,000 when an instance was created per reading). Per-instance generators are independent and reproducible when seeded. |
-| D4 | **Blocking connect + send/receive timeout by default; optional `connect_timeout`** | Timeout on the whole connection (the obvious approach) | Measured on Windows: a connect timeout adds about 15 ms per reading (Python implements it with `select()`, which wakes on the OS timer tick). That caps sampling near 60 Hz. The blocking connect takes 0.32 ms (median). Trade-off: a refused connection takes about 2 s on Windows (the OS retries), and `connect_timeout` is available for remote devices. |
-| D5 | **`logging` instead of `print`; results to stdout, logs to stderr** | Keep prints | Prints from three threads interleaved mid-line in the original output. One `print` with `Ω` crashed a server thread (B3). Logging adds thread names, levels and timestamps, and separating streams makes the output pipeable. |
-| D6 | **Config-driven `main.py` with a small name → class registry** | Hard-coded tuples in `main.py` | Removes contract duplication (principle 1). Unknown device names fail as configuration errors before anything starts. |
-| D7 | **Readiness event (`wait_until_ready`) instead of `time.sleep(5)`** | Fixed sleep; probing the port | Deterministic and fast (startup now takes milliseconds, not 5 s). It also reports *why* a server did not start (for example, port in use) instead of failing later. |
-| D8 | **Distinct exit codes** (0 ok, 1 reading failed, 2 config, 3 startup) | Always 0 | CI and scripts can tell a test failure from an infrastructure failure without parsing logs. |
-| D9 | **OS-specific socket options:** `SO_REUSEADDR` on POSIX, `SO_EXCLUSIVEADDRUSE` on Windows | Same option everywhere | On POSIX, `SO_REUSEADDR` allows an immediate restart (the restart issue hinted at in the original comment). On Windows the same option would allow another process to take over the port, which is a correctness and security problem. |
-| D10 | **Only PyYAML at runtime** | Keep numpy, scipy, pandas, seaborn, matplotlib | See §4. Nothing used them, and the standard library covers the rest. Visualization (matplotlib) returns as an *optional* dependency when that bonus is implemented. |
-| D11 | **`.gitattributes` with LF normalization** | Rely on each developer's `core.autocrlf` | Identical line endings on every OS keep diffs clean and supports CON-3. |
+| D1 | **The README is the contract.** Fix the CIRCUTOR emulator's command and align ports to 5000–5002. | Make the client send `-current`; keep `main.py`'s ports | The README is the published interface. Since commands live in config, the other interpretation is a one-line config change. |
+| D2 | **Keep the wire protocol; add an `ERROR` reply and a client half-close.** | Newline-framed protocol; JSON messages | Backward compatible. The half-close is standard TCP and gives an unambiguous end of request. |
+| D3 | **Per-instance `random.Random(seed)`** | Global RNG; seed only in tests | Independent, reproducible sequences. The global RNG re-seeded from a 15.6 ms clock produced 9 unique values out of 5,000. |
+| D4 | **Blocking connect + send/receive timeout; optional `connect_timeout`** | Timeout on the whole connection | A connect timeout adds ≈ 15 ms per reading on Windows and would cap sampling near 60 Hz. Measured: 0.32 ms median without it. |
+| D5 | **`logging` instead of `print`; results to stdout, logs to stderr** | Keep prints | Thread-safe, levelled and pipeable. A `print` of `Ω` crashed a server thread (B3). |
+| D6 | **Config-driven registry**; unknown names fail before anything starts | Hard-coded tuples | One contract, early and clear errors. |
+| D7 | **Readiness event instead of `sleep(5)`** | Fixed sleep; probing the port | Fast, deterministic, and it reports why a start failed. |
+| D8 | **Distinct exit codes** (0 / 1 / 2 / 3) | Always 0 | CI and scripts can tell test failures from configuration and infrastructure failures. |
+| D9 | **OS-specific socket options** | Same option everywhere | `SO_REUSEADDR` on POSIX for quick restarts; on Windows it would allow port hijacking, so `SO_EXCLUSIVEADDRUSE` is used instead. |
+| D10 | **PyYAML only at runtime** | numpy, scipy, pandas, seaborn, matplotlib | Nothing used them; the standard library covers the rest (§4). |
+| D11 | **`.gitattributes` with LF normalization** | Each developer's `core.autocrlf` | Identical diffs on every OS. |
+| D12 | **Keep the skeleton's façade** `AmmeterTestFramework.run_test(ammeter_type) -> Dict` | New API from scratch | The skeleton states the intended interface. Honoring it keeps the solution recognizable; `run()` / `run_all()` add typed results. |
+| D13 | **The sampling triad is resolved in one place** (any two parameters define the third) | Pick one parameter as primary | The spec asks for all three. One resolver means sampler, reports and archive always describe the same plan, and conflicts fail before sampling starts. |
+| D14 | **Absolute deadlines on `perf_counter` + recorded jitter** | Sleep a period after each read | Relative sleeping drifts by the request latency on every slot. Absolute deadlines don't, and recording jitter proves it. |
+| D15 | **Overrun policy `skip` by default** (record missed slots) | Always catch up (burst) | A burst of back-to-back reads distorts the effective rate and hides the problem. Recording missed slots is honest reporting. `catch_up` remains available. |
+| D16 | **Retry connection errors only, never protocol errors** | Retry everything; never retry | Connection errors can be transient. A garbage reply is deterministic, and retrying would only hide it. |
+| D17 | **Sample std (n-1), Student-t CI, linear-interpolation percentiles, robust metrics** | Population std; normal CI; mean/std only | Readings are a sample of the device's behavior. t-intervals are right for small n. Robust metrics are required by the skewed Greenlee distribution. |
+| D18 | **Verdict = named, configurable checks** (passed / degraded / failed / aborted) | Boolean pass/fail; hard-coded thresholds | Every verdict explains itself. Thresholds differ between a lab and a noisy CI runner, so they live in config. "Degraded" separates "within tolerance" from "perfect". |
+| D19 | **Archive as plain JSON/CSV with an append-only index** | SQLite; pandas/parquet | Zero dependencies, human-readable, diff-able and publishable as static files on GitHub Pages. The `ResultStore` interface allows a SQLite backend later. |
+| D20 | **Run ID = UTC timestamp + device + uuid8** | Counter; plain UUID | Sortable by time, readable at a glance, unique across machines and parallel CI jobs. |
+| D21 | **GitHub archive = `gh-pages` branch** (Allure report + `data/` archive + landing page) + **per-run Actions artifact** | External database or dashboard service | Free, versioned (every publication is a commit on the data branch) and viewable without tooling. Allure gives the single-run view and pass/fail and duration trends. The archive gives measurement trends, attached to Allure and shown on the landing page. |
+| D22 | **Device acceptance runs are pytest tests** | Separate reporting script | One mechanism yields Allure results, history, attachments and CI gating for both the framework's own tests and the device runs. |
+| D23 | **Python 3.11+ supported** | Claim 3.9+ | 3.9 and 3.10 are end-of-life. Only versions that CI actually tests are claimed. |
 
 ---
 
 ## 3. Phase 1: Making the System Work (PRE-2)
 
 ### 3.1 Why the original `main.py` did not work
-`main.py` started the emulators, but the request lines were commented out. Uncommented, they sent **short commands** (`b'MEASURE_GREENLEE'`) while each server compares against the **full command** (`b'MEASURE_GREENLEE -get_measurement'`) by exact match. On a mismatch the server closed the connection **without replying**, so all three calls printed `No data received.` Even with the full commands, three more defects stood between the code and a working system:
+`main.py` started the emulators, but the request lines were commented out. Uncommented, they sent **short commands** (`b'MEASURE_GREENLEE'`) while each server compares against the **full command** by exact match. On a mismatch the server closed the connection **without replying**, so all three calls printed `No data received.` Even with the full commands, three more defects stood in the way:
 - CIRCUTOR rejected its documented command.
 - Greenlee's server thread crashed on Windows the first time it printed `Ω` to a non-UTF-8 console.
 - The client printed values instead of returning them.
 
 ### 3.2 Fix log
-Each row was reproduced before the fix and verified after it (§3.3). Severity: 🔴 blocker · 🟠 major · 🟡 minor.
+Each row was reproduced before the fix and is now covered by an automated regression test (§6). Severity: 🔴 blocker · 🟠 major · 🟡 minor.
 
 | # | Sev | File | Problem | Root cause | Fix |
 |---|---|---|---|---|---|
-| B1 | 🔴 | `main.py` | Requests sent short commands, so nothing came back | Commands didn't match the emulators' exact-match check | Full commands, read from config |
-| B2 | 🔴 | `Ammeters/Circutor_Ammeter.py` | Documented command rejected | Emulator expected an extra ` -current` suffix | Command aligned with the README (D1) |
-| B3 | 🔴 | `Ammeters/Greenlee_Ammeter.py` | Server thread died with `UnicodeEncodeError` | `print` of `Ω` to a cp1252 stdout (Windows pipe, IDE, CI). The exception killed the daemon thread silently. | ASCII log text ("Ohm") via `logging`; `main.py` also reconfigures stdout/stderr to UTF-8 with `errors="replace"` |
-| B4 | 🟠 | `main.py` | Ports 5001–5003 contradicted the README's 5000–5002 | Drift | Ports from config, matching the README |
-| B5 | 🟠 | `Ammeters/client.py` | Returned `None`; no timeout; single `recv` | Written as a demo | Returns `float`; reads until EOF; timeout; typed errors for connection failures and for empty, `ERROR`, non-numeric or non-finite replies |
-| B6 | 🟠 | `main.py` | `time.sleep(5)` as startup synchronization | Race-prone; hid startup failures | `wait_until_ready()` readiness event (D7) |
-| B7 | 🟠 | `Ammeters/base_ammeter.py` | Correlated, non-reproducible readings | Global RNG re-seeded with low-resolution `time.time()` per instance | Per-instance `random.Random(seed)` (D3). `generate_random_float` accepts an optional generator and stays backward compatible. |
-| B8 | 🟠 | `Ammeters/base_ammeter.py` | Unknown command gave a silent close | No else branch | Replies `ERROR: unknown command` and logs a warning |
-| B9 | 🟠 | `Ammeters/base_ammeter.py` | An idle client blocked the server indefinitely | Blocking `recv` with no timeout | Per-connection timeout (`connection_timeout_seconds`, default 2 s) |
-| B10 | 🟡 | `Ammeters/base_ammeter.py` | Command split across TCP segments was rejected | Single `recv`; TCP has no message boundaries | Reads until the command matches, cannot match, or the client half-closes; trailing whitespace/newline accepted |
-| B11 | 🟡 | `Ammeters/base_ammeter.py` | No shutdown; bind errors invisible; restart issues | Infinite loop in a daemon thread | `stop()`, `startup_error`, OS-specific socket options (D9) |
-| B12 | 🟡 | `Ammeters/base_ammeter.py` | Bound to `'localhost'` | Name resolution may be slow or pick IPv6 | Default host `127.0.0.1`, configurable |
-| B13 | 🟡 | All emulators | Interleaved `print` output from three threads | No logging | `logging` with thread names (D5) |
-| B14 | 🟠 | `Ammeters/client.py` *(found during Phase 1)* | First hardened client took about 15 ms per reading on Windows | A connect timeout makes Python use `select()`, which is quantized to the 15.6 ms timer tick | Blocking connect + I/O timeout; optional `connect_timeout` (D4) |
-| B15 | 🟡 | `Ammeters/client.py` *(found during Phase 1)* | A command that is a prefix of a valid one (`MEASURE_ENTES`) waited 2 s for a timeout | The server cannot tell whether more bytes are coming | Client half-closes after sending, so the server rejects it immediately (D2) |
-| F1 | 🔴 | `src/testing/test_framework.py` | `NameError: Dict` at import | Missing import | `from typing import Dict` |
-| F2 | 🔴 | environment | `ModuleNotFoundError: yaml` | No dependency was installed | venv + trimmed `requirements.txt` (§4) |
-| F3 | 🟠 | `Ammeters/`, `src/` | No `__init__.py` files | Implicit namespace packages | Added `__init__.py` to `Ammeters`, `src`, `src/testing`, `src/utils` |
-| F4 | 🟠 | `examples/run_tests.py` | `run_test()` called without `ammeter_type` | Bug in the example | Argument passed. The README still marks the example as legacy. Run it with `python -m examples.run_tests`. |
-| F5 | 🟠 | `src/utils/logger.py` | Logs went nowhere | Log file path computed, but no handler attached and no level set | File handler (UTF-8) + console handler, guarded against duplicates; path relative to the project root; `__test__ = False` so pytest doesn't collect it |
-| F6 | 🟠 | `config/config.yaml` | Ammeters commented out; everything `NULL` | Unfinished skeleton | Device contract, emulator and client settings filled in. Sampling and analysis are left for their phases. |
-| F7 | 🟡 | `src/utils/config.py` | Path relative to the working directory; no encoding; no error handling | – | Falls back to the project root; UTF-8; `ConfigError` for missing, invalid or empty files |
-| F8 | 🟡 | `config.py`, `logger.py`, `run_tests.py` | Comments in Hebrew | – | Translated to English (CON-4) |
-| F9 | 🟡 | repository | Not under version control | – | Git repository, `.gitignore`, `.gitattributes` (D11). The original code is the first commit, so every fix is a reviewable diff. |
-| R1 | 🟡 | `README.md` | Wrong file locations and names (`main.py` location, `AmmeterTester.py`, `run_test.py`); no setup or usage instructions | Out of date | Rewritten: structure, setup, usage, exit codes, libraries, protocol |
-
-### 3.3 Verification
-Run on Windows 11 with Python 3.12.4 in a fresh venv. Scenarios are grouped by type:
-
-| Area | Check | Result |
-|---|---|---|
-| Happy path | `python main.py` returns a value from all three meters | ✅ exit 0 |
-| Happy path | `python main.py` from a different working directory | ✅ |
-| Reproducibility | Two runs with `--seed 42` | ✅ identical readings |
-| B3 regression | `PYTHONIOENCODING=cp1252`, output piped | ✅ no crash (failed before the fix) |
-| Protocol | Wrong command (`MEASURE_ENTES`) | ✅ `AmmeterProtocolError: ... rejected command` immediately; server stays up |
-| Protocol | Command split across two TCP sends; trailing newline | ✅ both accepted |
-| Protocol | Reply is `abc`, `nan`, or empty | ✅ `AmmeterProtocolError` for each |
-| Robustness | Second client while the first is idle | ✅ served after 2 s (the server-side bound) instead of never |
-| Robustness | Nobody listening | ✅ `AmmeterConnectionError` (≈ 2 s on Windows; bounded by `connect_timeout` when set) |
-| Lifecycle | Port already in use | ✅ `EntesAmmeter: Cannot listen on 127.0.0.1:5001`, exit 3 |
-| Lifecycle | `stop()`, then restart on the same port | ✅ |
-| Config | Missing file / broken YAML / unknown ammeter type | ✅ clear message, exit 2 |
-| RNG | New instance per reading, unseeded | ✅ 5,000 unique values out of 5,000 (was 9) |
-| Timing | Latency over 300 requests | ✅ median 0.32 ms, p95 ≈ 0.6 ms (was ≈ 15 ms with the connect timeout) |
-
-These checks become automated regression tests in Phase 2.
+| B1 | 🔴 | `main.py` | Requests sent short commands, so nothing came back | Commands didn't match the exact-match check | Full commands, read from config |
+| B2 | 🔴 | `Circutor_Ammeter.py` | Documented command rejected | Emulator expected an extra ` -current` suffix | Aligned with the README (D1) |
+| B3 | 🔴 | `Greenlee_Ammeter.py` | Server thread died with `UnicodeEncodeError` | `print` of `Ω` to a cp1252 stdout killed the daemon thread silently | ASCII log text via `logging`; entry points reconfigure stdout/stderr to UTF-8 |
+| B4 | 🟠 | `main.py` | Ports 5001–5003 contradicted the README's 5000–5002 | Drift | Ports from config |
+| B5 | 🟠 | `client.py` | Returned `None`; no timeout; single `recv` | Demo code | Returns `float`; reads to EOF; timeout; typed errors |
+| B6 | 🟠 | `main.py` | `time.sleep(5)` as startup synchronization | Race-prone; hid failures | `wait_until_ready()` (D7) |
+| B7 | 🟠 | `base_ammeter.py` | Correlated, non-reproducible readings | Global RNG re-seeded per instance | Per-instance `random.Random(seed)` (D3) |
+| B8 | 🟠 | `base_ammeter.py` | Unknown command gave a silent close | No else branch | `ERROR: unknown command` reply |
+| B9 | 🟠 | `base_ammeter.py` | An idle client blocked the server indefinitely | No timeout | Per-connection timeout |
+| B10 | 🟡 | `base_ammeter.py` | Command split across TCP segments was rejected | Single `recv` | Reads until complete; trailing newline accepted |
+| B11 | 🟡 | `base_ammeter.py` | No shutdown; bind errors invisible | Infinite daemon loop | `stop()`, `startup_error`, socket options (D9) |
+| B12 | 🟡 | `base_ammeter.py` | Bound to `'localhost'` | Name resolution, IPv6 | `127.0.0.1`, configurable |
+| B13 | 🟡 | emulators | Interleaved `print` output | No logging | `logging` with thread names |
+| B14 | 🟠 | `client.py` | ≈ 15 ms per reading on Windows | Connect timeout uses `select()` on the timer tick | Blocking connect + I/O timeout (D4) |
+| B15 | 🟡 | `client.py` | A prefix of a valid command waited 2 s | Server can't know more bytes aren't coming | Client half-close (D2) |
+| B16 | 🟡 | `base_ammeter.py` *(found by the Phase 2 tests)* | An oversized request (> 4 KB) got "connection reset" instead of `ERROR` | Closing a socket with unread input makes TCP send RST | Half-close and bounded drain before closing |
+| F1 | 🔴 | `test_framework.py` | `NameError: Dict` | Missing import | Import added |
+| F2 | 🔴 | environment | `ModuleNotFoundError: yaml` | Nothing installed | venv + trimmed requirements |
+| F3 | 🟠 | packages | No `__init__.py` files | Implicit namespace packages | Added |
+| F4 | 🟠 | `examples/run_tests.py` | `run_test()` without its argument | Bug | Rewritten as a working API example |
+| F5 | 🟠 | `logger.py` | Logs went nowhere | No handler | File + console handlers |
+| F6 | 🟠 | `config.yaml` | Everything `NULL` | Skeleton | Complete, validated configuration |
+| F7 | 🟡 | `config.py` | Working-directory path; no errors | – | Project-root fallback, UTF-8, `ConfigError` |
+| F8 | 🟡 | 3 files | Hebrew comments | – | English (CON-4) |
+| F9 | 🟡 | repository | Not versioned | – | Git, `.gitignore`, `.gitattributes` |
+| R1 | 🟡 | `README.md` | Wrong file names and locations; no usage | Out of date | Rewritten |
 
 ---
 
 ## 4. Dependencies (PRE-3)
 
-### 4.1 Before and after
-
-| Package | Original `requirements.txt` | Used by the code? | Now | Reason |
+| Package | Original `requirements.txt` | Used? | Now | Reason |
 |---|---|---|---|---|
-| PyYAML | ✓ | Yes (`config.py`) | **Kept** | The configuration is YAML, and the standard library has no YAML parser. |
-| numpy | ✓ | No | Removed | The standard library `statistics` module covers mean, median, stdev and quantiles. May come back as a *dev-only* test oracle. |
-| scipy | ✓ | No | Removed | Heavy. Needed only for formal hypothesis tests, which can be implemented with the standard library or added later as an optional extra. |
-| pandas | ✓ | No | Removed | `csv`, `json` and `sqlite3` from the standard library cover storage and retrieval. |
-| seaborn | ✓ | No | Removed | Styling layer over matplotlib that also pulls in pandas. |
-| matplotlib | ✓ | No | Removed for now | Returns as an **optional** dependency with the visualization bonus (ANA-B1 / BON-2). The core framework will not require it. |
+| PyYAML | ✓ | Yes | **Runtime** | The configuration is YAML; the standard library has no parser. |
+| numpy | ✓ | No | Removed | `statistics` covers every metric exactly at these sample sizes. |
+| scipy | ✓ | No | Removed | Heavy; formal hypothesis tests are not needed for Phase 2. |
+| pandas | ✓ | No | Removed | `csv` / `json` cover the archive. |
+| seaborn | ✓ | No | Removed | Styling layer that pulls in pandas. |
+| matplotlib | ✓ | No | Removed for now | Returns as an **optional** dependency with the visualization bonus. |
+| pytest, pytest-timeout, allure-pytest | – | – | **Development only** (`requirements-dev.txt`) | Test runner, hang protection, Allure results. |
 
-Result: **6 packages → 1.** This follows CON-2 ("minimize external library dependencies").
+**Result: runtime 6 packages → 1** (CON-2).
 
-### 4.2 Libraries installed
-| Library | Version | Installed with |
+**Libraries installed:**
+
+| Library | Version | Scope |
 |---|---|---|
-| PyYAML | 6.0.4 | `pip install -r requirements.txt` |
+| PyYAML | 6.0.4 | runtime |
+| pytest | 8.4.2 | development |
+| pytest-timeout | 2.4.0 | development |
+| allure-pytest | 2.16.2 (+ allure-python-commons, attrs, pluggy, iniconfig, packaging, colorama, Pygments as dependencies) | development |
 
-Environment: Python 3.12.4, Windows 11, isolated venv (`.venv/`, git-ignored). Minimum supported Python is 3.9.
-
-```sh
-python -m venv .venv
-.venv\Scripts\activate            # Linux/macOS: source .venv/bin/activate
-pip install -r requirements.txt
-python main.py
-```
+Environment: Python 3.12.4, Windows 11, isolated venv. Supported: Python 3.11+ (CI: 3.11 and 3.13 on Windows, Linux and macOS). The Allure command-line tool (Java) runs only in CI.
 
 ---
 
-## 5. What the System Produces: Output Examples
+## 5. Phase 2: The Problem Statement, Item by Item
 
-### 5.1 How one reading is produced
+### 5.1 Unified measurement API (API-1)
+**What:** every device is used through one interface, `Ammeter.read() -> float`. The device contract (`AmmeterSpec`: name, host, port, command, unit, expected range, method) comes from `config/config.yaml` and is validated when loaded. Typical errors are a missing port or command, an invalid port, an inverted range or a duplicate port.
 
+**How it supports the three types:** `SocketAmmeter` implements the emulators' TCP protocol for all three devices. The difference between Greenlee, ENTES and CIRCUTOR is *data* (port, command, range), not code. Adding a fourth device with the same protocol is a YAML entry, and a test proves it. A different transport (serial port, Modbus, a real meter's SDK) is a new `Ammeter` subclass registered in `build_ammeters()`. Nothing above the device layer changes.
+
+**Why:** the evaluation weighs flexibility and extensibility (EVA-2, EVA-5). Putting per-device knowledge in data instead of classes is the most flexible option that stays simple. The retry policy (D16) lives here because only this layer knows what a "transient" failure is.
+
+### 5.2 Consistent result reporting (API-2)
+**What:** every run, for every device, produces the same `RunResult`:
+
+| Part | Content |
+|---|---|
+| `run_id`, `ammeter`, `status` | identity and verdict (`passed` / `degraded` / `failed` / `aborted`) |
+| `summary.statistics` | count, mean, median, std, min, max, range, CV, SEM, 95 % CI, p05/p25/p75/p95, IQR, outliers |
+| `summary.timing` | slots, ok, connection/protocol errors, missed, success rate, planned vs achieved Hz, latency and jitter (mean/p95/max) |
+| `summary.consistency` | drift, half-to-half change, control-chart violations |
+| `summary.range` | expected range, out-of-range count and positions |
+| `checks` | named acceptance checks with pass/fail and a readable explanation |
+| `samples` | every slot (schedule, start, latency, value, status, error) |
+| `metadata` | spec, plan, timestamps, environment, git commit, CI context, seed, tags, config snapshot and hash |
+
+The same structure is rendered as a console report, a cross-device summary table, JSON (`--json`), archive files and Allure attachments. Numbers use 6 significant digits because the devices differ by about 2,000× in magnitude.
+
+### 5.3 Measurement sampling (SAM-1..4)
+**Configurable parameters (SAM-1..3):** the three parameters are linked (count = duration × frequency), so they are resolved together:
+
+| Given | Derived | Rule |
+|---|---|---|
+| count + frequency | duration = count / f | |
+| duration + frequency | count = ⌊duration · f⌋ | a partial slot is not sampled |
+| count + duration | f = count / duration | |
+| all three | – | must agree within ±1 sample, otherwise `SamplingConfigError` |
+| fewer than two, or invalid values | – | `SamplingConfigError` with the reason |
+
+The frequency ceiling is 1000 Hz, because one TCP round trip per reading bounds the real rate. CLI options `-n` / `-d` / `-f` replace the whole set, so they never conflict with the values in config.
+
+**Precise timing (SAM-4):**
+- **Absolute deadlines:** slot *i* is scheduled at `t0 + i/f` on `time.perf_counter()` (monotonic, high resolution). Request latency never accumulates into drift (D14). A test runs 1,000 slots with 30 ms requests and checks the last slot starts exactly on time.
+- **Overrun:** a slot a full interval late is recorded as `missed` (policy `skip`, D15); a slot that is only partly late is read and its lateness appears as jitter.
+- **Measured, not assumed:** each slot stores scheduled time, actual start and latency. Reports show achieved frequency, frequency error and jitter p95. Typical local result: 10 Hz planned, 9.999 Hz achieved, jitter p95 ≈ 0.6 ms.
+- **Robust collection:** a failed reading is recorded with its status and the run continues. Ctrl+C returns partial results marked `aborted`.
+- **Testable:** the clock is injected. Unit tests use a fake clock (deterministic, zero real time); component tests check the real clock against a live emulator.
+
+### 5.4 Result analysis (ANA-1..4, ANA-B2)
+**Required metrics (ANA-1..4):** mean, median, standard deviation, minimum and maximum, computed with the standard library `statistics` module.
+
+**Additional metrics and why:**
+
+| Metric | Why |
+|---|---|
+| CV (std / mean) | Scale-free spread, the only fair way to compare devices 2,000× apart |
+| SEM and Student-t 95 % CI | How precisely the mean is known from *n* readings |
+| p05 / p25 / p75 / p95, IQR, Tukey outliers | Robust description of skewed data (Greenlee) |
+| Timing metrics | Data-collection quality is part of the result (SAM-4) |
+| Consistency (bonus ANA-B2): least-squares drift, half-to-half change, Shewhart ±3σ violations | Is the device stable over the run? |
+
+**Conventions:**
+- Sample std (n-1).
+- Percentiles by linear interpolation, verified against `statistics.quantiles(method="inclusive")`.
+- Failed or missed samples are excluded from value statistics but counted in timing.
+- Undefined metrics (n = 0 or 1, zero mean) are `None`, never an exception.
+
+**How to read the numbers on emulator data:**
+- The emulators produce *independent random draws*. Drift and half-to-half values over 20 readings therefore reflect noise, not real trends; they become meaningful on real signals or with large *n*.
+- The Student-t CI assumes roughly normal data. For Greenlee's skewed V/R at n = 20 it can even reach below zero (sample: [−0.006, 0.49] A). Median and IQR describe that device better.
+- Bootstrap intervals are a planned refinement in the accuracy phase.
+
+### 5.5 Run verdict
+`testing.acceptance` in config defines the checks:
+- minimum success rate (default 95 %);
+- minimum valid samples (2, needed for std and CI);
+- all readings within the device's expected range;
+- optional maximum frequency error and maximum jitter p95.
+
+Each check reports pass/fail with an explanation, for example `100.0% of 20 slots OK (min 95%); 0 connection, 0 protocol, 0 missed`. The verdict is `failed` if any check fails, `degraded` if all pass but some slots failed, `aborted` on Ctrl+C, and `passed` otherwise (D18).
+
+### 5.6 Result management (RES-1..3)
+- **Unique identification (RES-1):** `20261203T074650315Z_entes_b36b4a2f` = UTC timestamp to the millisecond + device + 8 random hex digits (D20).
+- **Metadata (RES-2):** `metadata.json` per run. It deliberately excludes host and user names.
+- **Easy retrieval and comparison (RES-3):**
+  - `index.jsonl` holds one line of key metrics per run.
+  - `list` filters by device, status and limit; `show` displays one run, optionally with every sample.
+  - `history` returns one device's runs in time order, for trends.
+  - `compare` puts runs side by side with the % change against a baseline.
+  - The same functions are available in Python (`ResultStore`) and on the command line.
+- **Archive layout:** `runs/<run_id>/{metadata.json, summary.json, samples.csv}` + `index.jsonl`. Writes are atomic (temp file + rename), corrupt index lines are skipped, and saving the same run twice is refused.
+- **Merging archives:** `merge_from()` / `run_tests.py archive --into DIR` copies only new runs. CI uses it to publish into the GitHub archive.
+
+### 5.7 GitHub archive, Allure report and trends
 ```mermaid
-sequenceDiagram
-  participant M as main.py
-  participant C as client.py
-  participant S as Emulator (base_ammeter)
-  participant D as Device logic (e.g. Greenlee)
-  M->>C: request_current_from_ammeter(5000, "MEASURE_GREENLEE -get_measurement")
-  C->>S: TCP connect, send command, half-close
-  S->>S: read until the command is complete, compare with the contract
-  S->>D: measure_current()
-  D-->>S: V=2.0721 V, R=50.3013 Ohm → I=0.041193 A
-  S-->>C: "0.04119305..." then close
-  C-->>M: 0.041193 (float), or a typed exception
+flowchart LR
+  P[push / nightly / manual] --> S[smoke gate]
+  S --> M["regression matrix<br>3 OS x Python 3.11 / 3.13"]
+  S --> R["report job"]
+  R --> T["pytest incl. device runs<br>--alluredir"]
+  GP[("gh-pages<br>data/ + allure/history")] -->|restore history and archive| T
+  T --> A["Allure report<br>(with history)"]
+  T --> ART["Actions artifact per run<br>results + allure-results + report"]
+  A --> PUB["publish to gh-pages:<br>/allure  /data  /index.html"]
+  T -->|merge new runs| PUB
 ```
 
-### 5.2 Default run
-`python main.py`: logs on stderr, table on stdout.
-```text
-2026-12-03 09:01:25,456 INFO    [greenlee] Ammeters.GreenleeAmmeter: GreenleeAmmeter is running on 127.0.0.1:5000
-2026-12-03 09:01:25,456 INFO    [entes] Ammeters.EntesAmmeter: EntesAmmeter is running on 127.0.0.1:5001
-2026-12-03 09:01:25,457 INFO    [circutor] Ammeters.CircutorAmmeter: CircutorAmmeter is running on 127.0.0.1:5002
-Ammeter     Port  Command                                #     Current [A]
---------------------------------------------------------------------------
-greenlee    5000  MEASURE_GREENLEE -get_measurement      1        0.218540
-entes       5001  MEASURE_ENTES -get_data                1       57.468881
-circutor    5002  MEASURE_CIRCUTOR -get_measurement      1        0.015089
-```
+| Need | Where |
+|---|---|
+| **Single view of a run** | Allure report `/allure/`: every test with steps and attachments; device runs show their report, summary, samples CSV, metadata and each check as a step |
+| **Trends** | Allure's own widgets (pass/fail history, durations), kept across runs by restoring `history/` from the previous publication. **Measurement trends** (mean, std, CV, success over the last 20 runs) are attached to each device test and shown on the landing page |
+| **Per-run artifact** | The Actions artifact `test-run-<N>` (results, raw Allure results, report), kept 30 days |
+| **Permanent archive** | `gh-pages/data/`: every published run, cumulative. Each publication is a commit, so the branch history is itself versioned |
+| **Landing page** | `/index.html`: latest run per device and per-device trend tables read from `data/index.jsonl`, with links to each run's files |
 
-### 5.3 Per emulator: what goes in and what comes out
-`python main.py -n 5 --seed 2026 -v`. The verbose log shows each formula's random inputs, and the result table shows what the client received. Timestamps and logger names are trimmed below.
+**One-time setup:** in the GitHub repository, open **Settings → Pages → Build and deployment → Deploy from a branch**, then select `gh-pages` and `/ (root)`. The branch is created by the first CI run on `main`.
 
-**Greenlee: Ohm's law, I = V / R**
+---
+
+## 6. Test Strategy and Suite
+
+### 6.1 Two kinds of testing
+1. **Device testing:** the product. Acceptance runs of the ammeters (sample, analyze, verdict, archive).
+2. **Framework verification:** a pytest suite proving the framework itself is correct. A test system is only as trustworthy as its own tests.
+
+### 6.2 Layers and markers
+
+| Layer (marker) | What it exercises | Technique | Tests |
+|---|---|---|---|
+| `unit` | Pure logic: specs, plan resolution, sampler, statistics, verdict, archive, reports, emulator formulas | Fake clock, fake ammeter, temp directories | 121 |
+| `component` | Real sockets: protocol, Phase 1 regressions, unified API, real-clock timing | Emulators on OS-assigned ports (parallel-safe) | 28 |
+| `integration` | Framework end to end; `main.py` and `run_tests.py` as subprocesses | Isolated configs (port 0, temp archive) | 21 |
+| `device` | Archived acceptance runs per ammeter + cross-device summary | Allure attachments, archive trends | 4 |
+| **total** | | | **174** (≈ 17 s locally) |
+
+| Suite | Purpose | Contents | Runtime | When |
+|---|---|---|---|---|
+| **Smoke** (`-m smoke`) | Is the build alive and wired? Broad and shallow. | Config loads; every device answers through the unified API; one run per device returns the full schema; `main.py` works (including on a cp1252 console); core statistics; archive round trip | 25 tests, ≈ 1 s | Every push and PR; gates everything else |
+| **Sanity** (`-m sanity`, combine with an area marker) | Does the changed area work correctly? Narrow and deep. | Plan conflicts, drift-free scheduling, failure recording, verdict rules, run-ID uniqueness, comparison, CLI run/list/show/compare, unreachable device | 18 tests | After a change to a specific area |
+| **Regression** (all) | Did anything that used to work break, on any platform? | Everything, including every Phase 1 fix and the statistical fidelity of each emulator | 174 tests | CI on every push (3 OS × 2 Python versions), nightly |
+
+### 6.3 Determinism and flakiness policy
+- **Seeds:** used for value assertions (B7 made this possible).
+- **Statistical checks:** large *n* and a 99.9 % confidence interval, instead of exact values.
+- **Fake clock:** used for scheduling logic. Real-clock timing tests use limits that environment variables can loosen for shared CI runners (`TIMING_MAX_FREQ_ERROR`, `TIMING_MAX_JITTER_P95_MS`).
+- **Ports and archives:** OS-assigned ports and temporary archives, so tests never collide.
+- **Timeouts:** a global `pytest-timeout`, so a hung socket fails the test instead of blocking CI.
+
+### 6.4 Coverage by requirement
+| Requirement | Main tests |
+|---|---|
+| PRE-2 | `test_cli.py::test_main_returns_a_reading_from_every_ammeter`, `test_protocol.py` |
+| API-1 | `test_unified_api.py`, `test_specs_and_registry.py` (including the config-only fourth device) |
+| API-2 | `test_framework.py` (same schema for every device), `test_console_report.py`, `test_acceptance.py` |
+| SAM-1..3 | `test_sampling_plan.py` |
+| SAM-4 | `test_sampler.py` (deadlines, drift, overrun, failures, abort), `test_sampling_timing.py` |
+| ANA-1..4, ANA-B2 | `test_statistics.py` |
+| RES-1..3 | `test_result_store.py`, `test_cli.py` (list / show / compare / archive) |
+| CON-1 (fixes) | `test_protocol.py`, `test_emulator_logic.py`, cp1252 subprocess test |
+| CON-3 | CI matrix: Windows, Linux, macOS |
+
+---
+
+## 7. What the System Produces: Output Examples
+
+### 7.1 `main.py`: one reading per ammeter (Phase 1)
+`python main.py -n 5 --seed 2026 -v`: the verbose log shows each formula's random inputs. Timestamps are trimmed below.
 ```text
 DEBUG [greenlee] Ohm's law: V=2.0721 V, R=50.3013 Ohm -> I=V/R=0.041193 A
-DEBUG [greenlee] Ohm's law: V=5.6064 V, R=86.0141 Ohm -> I=V/R=0.065180 A
-DEBUG [greenlee] Ohm's law: V=1.9237 V, R=22.4061 Ohm -> I=V/R=0.085857 A
-DEBUG [greenlee] Ohm's law: V=6.4093 V, R=55.7002 Ohm -> I=V/R=0.115067 A
-DEBUG [greenlee] Ohm's law: V=8.0504 V, R=54.8264 Ohm -> I=V/R=0.146834 A
-```
-Reading it: most readings are small (tens to hundreds of mA) because R is usually large. A small R (close to 0.1 Ω) occasionally produces a large spike, up to 100 A in theory. That is the source of the strong skew described in §1.3.
-
-**ENTES: Hall effect, I = B · K**
-```text
 DEBUG [entes] Hall effect: B=0.0197 T, K=1196.08 -> I=B*K=23.622525 A
-DEBUG [entes] Hall effect: B=0.0112 T, K=983.72 -> I=B*K=11.038154 A
-DEBUG [entes] Hall effect: B=0.0465 T, K=1856.52 -> I=B*K=86.416834 A
-DEBUG [entes] Hall effect: B=0.0265 T, K=770.10 -> I=B*K=20.418857 A
-DEBUG [entes] Hall effect: B=0.0636 T, K=915.02 -> I=B*K=58.177403 A
-```
-Reading it: the largest values of the three meters (5–200 A) with a moderate spread. Two independent inputs multiply, so the distribution is concentrated around the middle of the range rather than flat.
-
-**CIRCUTOR: Rogowski integration, I = Σ Vᵢ · dt**
-```text
 DEBUG [circutor] Rogowski integration: 10 samples, dt=0.00420 s, V=[0.261, 0.125, 0.426, 0.966, 0.691, 0.269, 0.660, 0.420, 0.101, 0.918] -> I=sum(V*dt)=0.020295 A
-DEBUG [circutor] Rogowski integration: 10 samples, dt=0.00651 s, V=[0.598, 0.838, 0.967, 0.113, 0.371, 0.624, 0.365, 0.967, 0.306, 0.474] -> I=sum(V*dt)=0.036602 A
-DEBUG [circutor] Rogowski integration: 10 samples, dt=0.00551 s, V=[0.914, 0.521, 0.181, 0.779, 0.470, 0.405, 0.674, 0.415, 0.997, 0.600] -> I=sum(V*dt)=0.032828 A
-DEBUG [circutor] Rogowski integration: 10 samples, dt=0.00435 s, V=[0.349, 0.115, 0.749, 0.716, 0.577, 0.363, 0.418, 0.824, 0.266, 0.814] -> I=sum(V*dt)=0.022570 A
-DEBUG [circutor] Rogowski integration: 10 samples, dt=0.00567 s, V=[0.692, 0.751, 0.154, 0.751, 0.541, 0.937, 0.288, 0.934, 0.332, 0.449] -> I=sum(V*dt)=0.033034 A
-```
-Reading it: the smallest values (≈ 0.007–0.08 in practice). Summing 10 voltages averages out much of their randomness, so the spread is driven mainly by the single random `dt` per reading.
-
-**The resulting table (stdout):**
-```text
 Ammeter     Port  Command                                #     Current [A]
 --------------------------------------------------------------------------
 greenlee    5000  MEASURE_GREENLEE -get_measurement      1        0.041193
-greenlee    5000  MEASURE_GREENLEE -get_measurement      2        0.065180
-greenlee    5000  MEASURE_GREENLEE -get_measurement      3        0.085857
-greenlee    5000  MEASURE_GREENLEE -get_measurement      4        0.115067
-greenlee    5000  MEASURE_GREENLEE -get_measurement      5        0.146834
 entes       5001  MEASURE_ENTES -get_data                1       23.622525
-entes       5001  MEASURE_ENTES -get_data                2       11.038154
-entes       5001  MEASURE_ENTES -get_data                3       86.416834
-entes       5001  MEASURE_ENTES -get_data                4       20.418857
-entes       5001  MEASURE_ENTES -get_data                5       58.177403
 circutor    5002  MEASURE_CIRCUTOR -get_measurement      1        0.020295
-circutor    5002  MEASURE_CIRCUTOR -get_measurement      2        0.036602
-circutor    5002  MEASURE_CIRCUTOR -get_measurement      3        0.032828
-circutor    5002  MEASURE_CIRCUTOR -get_measurement      4        0.022570
-circutor    5002  MEASURE_CIRCUTOR -get_measurement      5        0.033034
+...
 ```
-Running the same command again produces the identical table (seeded). Without `--seed`, every run differs.
+How to read each device:
+- **Greenlee:** mostly tens to hundreds of mA (R is usually large), with rare large spikes when R is near 0.1 Ω.
+- **ENTES:** the largest values (5–200 A), concentrated mid-range because two random inputs multiply.
+- **CIRCUTOR:** the smallest values (≈ 0.007–0.08), with the spread driven mainly by the single random `dt`.
 
-### 5.4 Error output examples
-The system now explains failures instead of hiding them:
-
+### 7.2 `run_tests.py run`: a test session (Phase 2)
+From `sample_results/console_output.txt` (`--seed 2026`):
 ```text
-# Port already in use (exit code 3)
-ERROR   [entes] Ammeters.EntesAmmeter: Cannot listen on 127.0.0.1:5001 - [WinError 10048] Only one usage of each socket address (protocol/network address/port) is normally permitted
-ERROR   [MainThread] main: Emulator startup failed: [WinError 10048] Only one usage of each socket address ...
+=== entes | 20261203T074650315Z_entes_b36b4a2f | PASSED ===
+Plan        20 readings @ 10 Hz (2 s), overrun policy: skip
+Collection  20/20 ok (100.0%), 0 connection / 0 protocol errors, 0 missed
+Timing      achieved 9.9988 Hz | jitter p95 0.594 ms | latency mean 1.12 ms
+Statistics  mean 68.3279 | median 55.8711 | std 46.1913 | min 11.0382 | max 168.352 [A]
+Precision   CV 67.6% | 95% CI [46.71, 89.9459] | p05 18.5004 | p95 160.45 | IQR 49.2444 | outliers 1
+Consistency drift 85.0% | half-to-half 38.7% | out of control 0
+  [PASS] success_rate: 100.0% of 20 slots OK (min 95%); 0 connection, 0 protocol, 0 missed
+  [PASS] min_valid_samples: 20 valid readings (min 2)
+  [PASS] values_in_expected_range: 0 reading(s) outside [5.0, 200.0]
+Archived    sample_results/runs/20261203T074650315Z_entes_b36b4a2f
 
-# Configuration errors (exit code 2)
-ERROR   [MainThread] main: Configuration error: Config file not found: ...\nope.yaml
-ERROR   [MainThread] main: Configuration error: No emulator implementation for ammeter(s): fluke (known: greenlee, entes, circutor)
+Ammeter    Status    OK       Mean         Median       Std          Min          Max          CV       Hz       Jit p95
+greenlee   passed    20/20    0.242502     0.102011     0.530858     0.0244402    2.40984      218.9%   9.999    0.664
+entes      passed    20/20    68.3279      55.8711      46.1913      11.0382      168.352      67.6%    9.999    0.594
+circutor   passed    20/20    0.0292024    0.026739     0.0170618    0.00698549   0.0674118    58.4%    9.999    0.699
+```
+The table shows the analysis at work: Greenlee's mean is more than twice its median and its CV is about 219 %, which is the skew predicted in §1.3. ENTES's mean of 68.3 A is close to its theoretical 68.75 A.
 
-# Wrong command (the original main.py's short command), from the client API
-WARNING Ammeters.GreenleeAmmeter: Unknown command b'MEASURE_GREENLEE' from ('127.0.0.1', 19312)
-AmmeterProtocolError: 127.0.0.1:19311 rejected command b'MEASURE_GREENLEE': ERROR: unknown command
+### 7.3 The archive
+```text
+sample_results/runs/20261203T074650315Z_entes_b36b4a2f/samples.csv
+index,scheduled_s,started_s,latency_ms,value,status,error
+0,0.0,2.8999056667089462e-06,0.654200091958046,23.622525022510267,ok,
+1,0.1,0.10022879997268319,1.0160000529140234,11.038154411829453,ok,
+```
+`summary.json` → `"status": "passed"`, `checks[]`, and `summary.statistics` / `timing` / `consistency` / `range` (§5.2). `metadata.json` → `run_id, ammeter, framework_version, started_at_utc, finished_at_utc, elapsed_s, spec, plan, acceptance, emulated, seed, tags, environment {os, os_release, machine, python, git_commit}, config_hash, config`.
+
+### 7.4 Comparison
+`sample_results/compare_output.txt`: two ENTES runs, the first as baseline:
+```text
+Run ID                                    Status    Mean         dMean     Std          dStd      CV       Success   Hz
+20261203T074650315Z_entes_b36b4a2f        passed    68.3279      0.0%      46.1913      0.0%      67.6%    100.0%    9.999
+20261203T074654366Z_entes_f217ac90        passed    65.1586      -4.6%     38.1449      -17.4%    58.5%    100.0%    9.999
+```
+
+### 7.5 Error handling
+```text
+run_tests: Inconsistent sampling: 100 measurements != 1.0 s x 10.0 Hz (= 10). Provide only two of the three, or make them agree.   (exit 2)
+run_tests: Unknown ammeter(s): fluke (configured: greenlee, entes, circutor)                                                         (exit 2)
+EntesAmmeter: Cannot listen on 127.0.0.1:5001 - [WinError 10048] ...                                                                (exit 3)
+[FAIL] success_rate: 0.0% of 3 slots OK (min 95%); 3 connection, 0 protocol, 0 missed                                             (exit 1)
 ```
 
 ---
 
-## 6. Requirement Coverage Status
+## 8. Requirement Coverage Status
 
 | Req | Item | Status | Where |
 |---|---|---|---|
-| PRE-1 | Read the README | ✅ | README inaccuracies fixed (R1) |
-| PRE-2 | `main.py` works and returns data | ✅ | §3; `collect_measurements()` returns `{ammeter: [float, ...]}` |
-| PRE-3 | Document installed libraries | ✅ | §4.2, README |
-| CON-1 | Use existing infrastructure; explain fixes | ✅ | §3.2 fix log; formulas and protocol unchanged |
-| CON-2 | Minimize dependencies | ✅ | §4 (6 → 1) |
-| CON-3 | Cross-platform | 🟡 | Design measures in place (D4, D5, D9, D11); verified on Windows. CI matrix in Phase 2. |
-| CON-4 | Clear, readable code | 🟡 | English comments, typed signatures, docstrings; linting in Phase 2 |
-| EVA-3 | Error handling | 🟡 | Transport and lifecycle done; sampling-level handling in later phases |
-| BON-3 | Configuration-driven | 🟡 | Device contract and timeouts config-driven; sampling and analysis to follow |
-| API, SAM, ANA, RES, ACC, BON-1/2 | Framework features | 🔜 | Phases 3+ |
-| DEL-1..4 | Deliverables | 🟡 | README + this document started; sample results with the framework |
+| PRE-1 | Read the README | ✅ | README corrected (R1) |
+| PRE-2 | `main.py` works and returns data | ✅ | §3 |
+| PRE-3 | Document installed libraries | ✅ | §4, README |
+| API-1 | Unified interface for 3 ammeter types | ✅ | §5.1 |
+| API-2 | Consistent result reporting | ✅ | §5.2 |
+| SAM-1..3 | Count / duration / frequency | ✅ | §5.3 |
+| SAM-4 | Precise timing and data collection | ✅ | §5.3 |
+| ANA-1..4 | Mean, median, std, min/max | ✅ | §5.4 |
+| ANA-B1 | Visualization (bonus) | 🔜 | Phase 3 (matplotlib optional extra) |
+| ANA-B2 | Performance consistency (bonus) | ✅ | §5.4 consistency + timing metrics |
+| RES-1..3 | Run ID, metadata, retrieval and comparison | ✅ | §5.6, §5.7 |
+| ACC-1..4 | Accuracy assessment (bonus) | 🔜 | Phase 3: precision ranking, bias vs. model, reference injection |
+| EVA-1..5 | Quality, flexibility, error handling, reporting, extensibility | ✅ | §2, §5, §6 |
+| BON-1 | Error simulation | 🔜 | Phase 3 |
+| BON-2 | Advanced visualization | 🟡 | Allure report and trend tables; plots in Phase 3 |
+| BON-3 | Configuration-driven testing | ✅ | `config.yaml` drives devices, plan, acceptance, archive; CLI overrides |
+| DEL-1 | Python implementation | ✅ | |
+| DEL-2 | README with usage | ✅ | |
+| DEL-3 | Sample test results | ✅ | `sample_results/` + published archive |
+| DEL-4 | Design-decision documentation | ✅ | This document |
+| CON-1..4 | Constraints | ✅ | §3.2, §4, CI matrix, code style |
 
 ---
 
-## 7. Known Limitations and Next Steps
+## 9. Known Limitations and Next Steps
 
 **Known limitations (by design, documented):**
-- The emulator serves one client at a time, and an idle client delays others by up to `connection_timeout_seconds`. That is acceptable for a single analysis station. A threaded server (`socketserver.ThreadingTCPServer`) is the upgrade path if parallel clients are needed.
-- On Windows, a connection to a port nobody listens on takes about 2 s to fail (the OS retries). Set `connect_timeout` to bound it.
-- CIRCUTOR's output omits the Rogowski scale factor (§1.3, point 6).
-- Readings are independent random draws, so time-series analysis will show noise, not signal dynamics.
+- **Single-threaded emulator:** it serves one client at a time; an idle client delays others by up to `connection_timeout_seconds`.
+- **Refused connections on Windows:** a connection to a closed port takes about 2 s to fail (the OS retries). Set `client.connect_timeout_seconds` to bound it.
+- **Timing ceiling:** the frequency limit (1000 Hz) is a guard. The practical ceiling is set by one TCP round trip per reading.
+- **Normality assumption:** Student-t CIs assume roughly normal data (see the note in §5.4).
+- **CIRCUTOR units:** the output omits the Rogowski scale factor (§1.3).
 
-**Next: Phase 2, tests.** A pytest suite (unit → component on OS-assigned ports → end-to-end), with `smoke` / `sanity` / `regression` markers. Every fix in §3.2 gets a regression test, and statistical checks of each device against the theoretical values in §1.2.
+**Phase 3 (bonus challenges):**
+- **Accuracy assessment (ACC-1..4):**
+  - precision ranking by CV and CI width;
+  - bias against each device's theoretical model;
+  - a reference-injection mode where every device "measures" a known current, giving real relative accuracy, Bland–Altman agreement and a reliability score.
+- **Error simulation (BON-1):** a fault injector (timeouts, drops, garbage replies, spikes, outages) to demonstrate the error-handling paths end to end.
+- **Visualization (ANA-B1/BON-2):** time series with control limits, histograms, normalized box plots and trend charts as an optional matplotlib extra, attached to Allure.

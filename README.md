@@ -1,19 +1,26 @@
 # Ammeter Emulators and Testing Framework
 
-This project provides emulators for three types of ammeters (Greenlee, ENTES and CIRCUTOR) and a testing framework that talks to them. Each emulator runs a TCP server on its own thread and answers current-measurement requests.
+[![CI](https://github.com/ngavishtech/Ammeter-Testing-Exercise/actions/workflows/ci.yml/badge.svg)](https://github.com/ngavishtech/Ammeter-Testing-Exercise/actions/workflows/ci.yml)
 
-Design decisions, the fix log and justifications are in [DOCUMENTATION.md](DOCUMENTATION.md).
+A testing framework for current measurement with three ammeter types (Greenlee, ENTES and CIRCUTOR). Each ammeter is emulated by a TCP server. The framework samples readings on a precise schedule, analyzes them statistically, gives every run a verdict, and archives the results locally and on GitHub Pages (Allure report plus run archive).
+
+- Design decisions, fix log and justifications: [DOCUMENTATION.md](DOCUMENTATION.md)
+- Published results: [Allure report](https://ngavishtech.github.io/Ammeter-Testing-Exercise/allure/) · [run archive and trends](https://ngavishtech.github.io/Ammeter-Testing-Exercise/)
+- Sample results in this repository: [`sample_results/`](sample_results/)
 
 ## Requirements
 
-- Python 3.9 or newer (tested with 3.12.4 on Windows 11)
-- One third-party library: `PyYAML` (see `requirements.txt`). Everything else is the standard library.
+- Python 3.11 or newer (developed on 3.12.4; CI tests 3.11 and 3.13 on Windows, Linux and macOS)
+- Runtime: **PyYAML only**. Everything else is the standard library.
 
 ### Libraries installed
 
-| Library | Version | Why |
-|---|---|---|
-| PyYAML | 6.0.4 | Reads `config/config.yaml`. The standard library has no YAML parser. |
+| Library | Version | Scope | Why |
+|---|---|---|---|
+| PyYAML | 6.0.4 | runtime (`requirements.txt`) | Reads `config/config.yaml`. The standard library has no YAML parser. |
+| pytest | 8.4.2 | development (`requirements-dev.txt`) | Test runner, fixtures, smoke/sanity/regression markers |
+| pytest-timeout | 2.4.0 | development | A hung socket test fails instead of blocking CI |
+| allure-pytest | 2.16.2 | development | Allure results; the report itself is generated in CI |
 
 ## Setup
 
@@ -21,69 +28,92 @@ Design decisions, the fix log and justifications are in [DOCUMENTATION.md](DOCUM
 python -m venv .venv
 # Windows:      .venv\Scripts\activate
 # Linux/macOS:  source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt          # framework
+pip install -r requirements-dev.txt      # + tests
 ```
 
 ## Usage
 
-Start the emulators and read one current value from each:
+### Quick check: one reading per ammeter
 ```sh
-python main.py
+python main.py              # options: -n 5, -v (formula inputs), --seed 42, --config FILE
 ```
 
-Options:
+### Test runs: sample, analyze, verdict, archive
 ```sh
-python main.py -n 5              # five readings per ammeter
-python main.py -v                # also log emulator internals (formula inputs) to stderr
-python main.py --seed 42         # reproducible readings
-python main.py --config my.yaml  # alternative configuration
+python run_tests.py run                          # every ammeter, plan from config.yaml
+python run_tests.py run -a entes -n 50 -f 25     # one ammeter, 50 readings at 25 Hz
+python run_tests.py run -d 10 -f 5 --seed 7      # 10 s at 5 Hz, reproducible readings
+python run_tests.py run --json                   # machine-readable output
+python run_tests.py list [-a entes] [--status failed]
+python run_tests.py show RUN_ID [--samples]
+python run_tests.py compare RUN_ID RUN_ID ...    # first run is the baseline
 ```
 
-Results go to **stdout** and logs to **stderr**, so `python main.py > readings.txt` stores only the table.
+### From Python
+```python
+from src.testing.test_framework import AmmeterTestFramework
 
-| Exit code | Meaning |
-|---|---|
-| 0 | All readings succeeded |
-| 1 | At least one reading failed |
-| 2 | Configuration error |
-| 3 | An emulator failed to start (for example, its port is already in use) |
+with AmmeterTestFramework() as framework:
+    result = framework.run_test("greenlee")     # dict: run_id, status, summary, checks, samples, metadata
+    runs = framework.run_all()                  # {name: RunResult}
+```
+
+| Exit code | `main.py` | `run_tests.py` |
+|---|---|---|
+| 0 | all readings succeeded | every run passed (or degraded within limits) |
+| 1 | a reading failed | a run failed or was aborted |
+| 2 | configuration error | configuration or usage error, unknown run ID |
+| 3 | an emulator failed to start | an emulator or device could not be started |
+
+### Configuration (`config/config.yaml`)
+- `testing.sampling`: any two of `measurements_count`, `total_duration_seconds`, `sampling_frequency_hz` (the third is derived), plus `overrun_policy`.
+- `testing.acceptance`: verdict rules (minimum success rate, expected range, optional frequency and jitter limits).
+- `ammeters`: the device contract (host, port, command, unit, expected range). A new device type is a new entry here.
+- `emulators`, `client`: autostart, timeouts, retries, seed.
+- `result_management`: archive directory (environment variable `AMMETER_RESULTS_DIR` overrides it), tags.
+
+## Tests
+
+```sh
+pytest -m smoke                 # < 2 s: is the build alive?
+pytest -m "sanity and unit"     # targeted checks of one area
+pytest                          # full regression (about 20 s)
+pytest --alluredir=allure-results   # with Allure results
+```
+Layers: `unit` (pure logic, fake clock), `component` (real sockets, OS-assigned ports), `integration` (framework and CLIs as subprocesses), `device` (archived acceptance runs per ammeter).
+
+CI (`.github/workflows/ci.yml`) runs the smoke gate, then the regression matrix (3 OS × 2 Python versions) and the report job. The report job runs the device acceptance tests, generates the Allure report with history, uploads the run artifacts, and publishes the report and run archive to the `gh-pages` branch.
 
 ## Project Structure
 
-- `main.py`: starts the emulators and requests current measurements (config-driven).
-- `Ammeters/`
-  - `base_ammeter.py`: base class for all emulators (TCP server, lifecycle, error handling).
-  - `Greenlee_Ammeter.py`, `Entes_Ammeter.py`, `Circutor_Ammeter.py`: the three emulators.
-  - `client.py`: requests a measurement and returns it as a `float`; raises typed errors.
-- `config/config.yaml`: device contract (host, port, command), timeouts and seed.
-- `src/`
-  - `testing/test_framework.py`: `AmmeterTestFramework` (sampling and analysis, next phase).
-  - `utils/config.py`: configuration loading.
-  - `utils/logger.py`: per-test file and console logging.
-  - `utils/Utils.py`: `generate_random_float`.
-- `examples/run_tests.py`: legacy example, not used.
-- `Exam/`: the exercise specification.
+```text
+main.py                      quick check: start emulators, one reading each (PRE-2)
+run_tests.py                 CLI: run / list / show / compare / archive
+config/config.yaml           device contract, sampling plan, acceptance rules, archive settings
+Ammeters/                    emulators (existing infrastructure, minimally fixed) + wire client
+src/
+  core/models.py             one result schema for every device
+  devices/                   Ammeter interface (read() -> float), registry from config
+  emulation/manager.py       start / ready / stop the emulators
+  sampling/                  sampling plan (count / duration / frequency) and deadline sampler
+  analysis/                  statistics, timing quality, consistency, acceptance verdict
+  storage/                   run archive (run ID, metadata, index, compare, merge)
+  reporting/console.py       run report, summary table, list, comparison
+  testing/test_framework.py  AmmeterTestFramework (the unified testing interface)
+tests/                       unit / component / integration / device + fixtures
+sample_results/              a seeded session: archived runs and console output
+.github/                     CI workflow and the GitHub Pages landing page
+examples/run_tests.py        minimal API example (python -m examples.run_tests)
+Exam/                        the exercise specification
+```
 
 ## Ammeter Emulators
 
-### Greenlee Ammeter
-- **Port**: 5000
-- **Command**: `MEASURE_GREENLEE -get_measurement`
-- **Measurement logic**: calculates current from a voltage (1 V to 10 V) and a resistance (0.1 Ω to 100 Ω).
-- **Measurement method**: Ohm's law, I = V / R
+| Ammeter | Port | Command | Method | Inputs |
+|---|---|---|---|---|
+| Greenlee | 5000 | `MEASURE_GREENLEE -get_measurement` | Ohm's law, I = V / R | V 1–10 V, R 0.1–100 Ω |
+| ENTES | 5001 | `MEASURE_ENTES -get_data` | Hall effect, I = B · K | B 0.01–0.1 T, K 500–2000 |
+| CIRCUTOR | 5002 | `MEASURE_CIRCUTOR -get_measurement` | Rogowski integration, I = ∫V dt | 10 × V 0.1–1.0 V, dt 1–10 ms |
 
-### ENTES Ammeter
-- **Port**: 5001
-- **Command**: `MEASURE_ENTES -get_data`
-- **Measurement logic**: calculates current from a magnetic field strength (0.01 T to 0.1 T) and a calibration factor (500 to 2000).
-- **Measurement method**: Hall effect, I = B * K
-
-### CIRCUTOR Ammeter
-- **Port**: 5002
-- **Command**: `MEASURE_CIRCUTOR -get_measurement`
-- **Measurement logic**: calculates current from 10 voltage values (0.1 V to 1.0 V) and a random time step (0.001 s to 0.01 s).
-- **Measurement method**: Rogowski coil integration, I = ∫V dt
-
-### Protocol
-
-One TCP connection per measurement. The client sends the command and half-closes its side of the connection. The server replies with the current as UTF-8 text (for example `57.468881`) and closes the connection. An unknown command gets `ERROR: unknown command`.
+**Protocol:** one TCP connection per measurement. The client sends the command and half-closes its side. The server replies with the current as UTF-8 text (for example `57.468881`) and closes the connection. An unknown command gets `ERROR: unknown command`.
