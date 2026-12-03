@@ -5,20 +5,31 @@ testing:
     total_duration_seconds: NULL
     sampling_frequency_hz: NULL
 
-# Device contract - single source of truth for host, port and command (matches README.md).
+# Device contract - single source of truth (matches README.md).
+#   expected_range: physical bounds of a valid reading, derived from each emulator's input ranges.
+#   port 0 lets the OS pick a free port (useful for tests).
 ammeters:
   greenlee:
     host: 127.0.0.1
     port: 5000
     command: "MEASURE_GREENLEE -get_measurement"
+    unit: A
+    method: "Ohm's law (I = V / R)"
+    expected_range: [0.01, 100.0]       # V 1..10 V, R 0.1..100 Ohm
   entes:
     host: 127.0.0.1
     port: 5001
     command: "MEASURE_ENTES -get_data"
+    unit: A
+    method: "Hall effect (I = B * K)"
+    expected_range: [5.0, 200.0]        # B 0.01..0.1 T, K 500..2000
   circutor:
     host: 127.0.0.1
     port: 5002
     command: "MEASURE_CIRCUTOR -get_measurement"
+    unit: A
+    method: "Rogowski integration (I = sum(V * dt))"
+    expected_range: [0.001, 0.1]        # 10 x V 0.1..1 V x dt 1..10 ms
 
 emulators:
   startup_timeout_seconds: 5        # max wait for every emulator to be listening
@@ -26,7 +37,10 @@ emulators:
   seed: NULL                        # integer -> reproducible readings; NULL -> random every run
 
 client:
-  timeout_seconds: 2                # client side: connect + response timeout
+  timeout_seconds: 2                # send/receive timeout per reading
+  connect_timeout_seconds: NULL     # NULL = blocking connect (fast on loopback); set for remote devices
+  retries: 1                        # extra attempts on connection errors only (not protocol errors)
+  retry_delay_seconds: 0.05
 
 analysis:
   statistical_metrics:
