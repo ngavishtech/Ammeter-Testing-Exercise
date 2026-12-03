@@ -5,12 +5,15 @@
     python run_tests.py run -d 10 -f 5 --seed 7      # 10 s at 5 Hz, reproducible readings
     python run_tests.py run --json                   # machine-readable results on stdout
     python run_tests.py run -a entes --faults corrupted_data   # error simulation
+    python run_tests.py scenarios                    # list the test scenarios defined in config
+    python run_tests.py run --scenario resilience_outage      # run a configured scenario
     python run_tests.py list [-a entes] [--status failed] [--limit 20]
     python run_tests.py show RUN_ID [--samples]
     python run_tests.py compare RUN_ID RUN_ID [...]  # first run is the baseline
     python run_tests.py archive --into DIR [--tag T] # merge local runs into another archive
 
-Exit codes: 0 = every run passed (or degraded within limits), 1 = a run failed or was aborted,
+Exit codes: 0 = every run passed (or degraded within limits) - for --scenario: every run ended
+with a verdict the scenario expects; 1 = a run failed or was aborted (scenario: unexpected verdict),
 2 = configuration / usage error, 3 = an emulator or device could not be started.
 """
 from __future__ import annotations
@@ -27,8 +30,9 @@ from src.reporting.console import (format_comparison, format_run, format_runs_li
                                     format_summary_table)
 from src.storage.metadata import relative_to_project
 from src.storage.result_store import ResultStore, RunNotFoundError
+from src.testing.scenarios import get_scenario, load_scenarios
 from src.testing.test_framework import AmmeterTestFramework
-from src.utils.config import ConfigError
+from src.utils.config import ConfigError, deep_merge, load_config
 
 EXIT_OK, EXIT_TEST_FAILED, EXIT_CONFIG_ERROR, EXIT_STARTUP_ERROR = 0, 1, 2, 3
 
@@ -50,9 +54,19 @@ def build_overrides(args: argparse.Namespace) -> dict:
 
 
 def cmd_run(args: argparse.Namespace) -> int:
-    with AmmeterTestFramework(args.config, overrides=build_overrides(args),
+    overrides, ammeters, tags, scenario = build_overrides(args), args.ammeter, list(args.tag or []), None
+    if args.scenario:
+        # Scenario first, then explicit CLI options on top of it.
+        scenario = get_scenario(load_config(args.config), args.scenario)
+        cli = overrides
+        overrides = deep_merge(scenario.overrides(), cli)
+        if args.faults:   # --faults replaces the scenario's fault assignment instead of merging into it
+            overrides["error_simulation"]["apply"] = cli["error_simulation"]["apply"]
+        ammeters = ammeters or (list(scenario.ammeters) if scenario.ammeters else None)
+        tags = scenario.run_tags + tags
+    with AmmeterTestFramework(args.config, overrides=overrides,
                               results_dir=args.results_dir) as framework:
-        runs = framework.run_all(args.ammeter, save=not args.no_save, tags=args.tag)
+        runs = framework.run_all(ammeters, save=not args.no_save, tags=tags)
         if args.json:
             print(json.dumps({name: run.to_dict(include_samples=args.samples)
                               for name, run in runs.items()}, indent=2, default=str))
@@ -61,8 +75,29 @@ def cmd_run(args: argparse.Namespace) -> int:
                 path = None if args.no_save else relative_to_project(framework.store.run_dir(run.run_id))
                 print(format_run(run, path), end="\n\n")
             print(format_summary_table(runs.values()))
+    if scenario:
+        passed, lines = scenario.outcome(runs)
+        if not args.json:
+            print()
+            print(f"Scenario '{scenario.name}': {'PASSED' if passed else 'FAILED'} - {scenario.description}")
+            for line in lines:
+                print(f"  {line}")
+        return EXIT_OK if passed else EXIT_TEST_FAILED
     failed = [r for r in runs.values() if r.status in (RunStatus.FAILED, RunStatus.ABORTED)]
     return EXIT_TEST_FAILED if failed else EXIT_OK
+
+
+def cmd_scenarios(args: argparse.Namespace) -> int:
+    scenarios = load_scenarios(load_config(args.config))
+    if not scenarios:
+        print("No scenarios defined.")
+    for s in scenarios.values():
+        devices = ", ".join(s.ammeters) if s.ammeters else "all"
+        plan = ", ".join(f"{k}={v}" for k, v in (s.sampling or {}).items()) or "config default"
+        print(f"{s.name:<26} expect {'/'.join(e.value for e in s.expect):<16} ci={'yes' if s.ci else 'no ':<4}"
+              f" {s.description}")
+        print(f"{'':<26} devices: {devices} | plan: {plan}" + (f" | faults: {s.faults}" if s.faults else ""))
+    return EXIT_OK
 
 
 def _store(args: argparse.Namespace) -> ResultStore:
@@ -116,12 +151,16 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     run.add_argument("-f", "--frequency", type=float, help="sampling frequency in Hz")
     run.add_argument("--seed", type=int, help="seed for reproducible emulator readings")
     run.add_argument("--tag", action="append", help="label stored with the run (repeatable)")
+    run.add_argument("--scenario", help="run a scenario defined in config (see: run_tests.py scenarios)")
     run.add_argument("--faults", metavar="PROFILE", help="inject a fault profile from config "
                      "(error_simulation.profiles) into the selected ammeters")
     run.add_argument("--no-save", action="store_true", help="do not archive the runs")
     run.add_argument("--json", action="store_true", help="print results as JSON")
     run.add_argument("--samples", action="store_true", help="include samples in --json output")
     run.set_defaults(func=cmd_run)
+
+    scn = sub.add_parser("scenarios", parents=[common], help="list the test scenarios defined in config")
+    scn.set_defaults(func=cmd_scenarios)
 
     lst = sub.add_parser("list", parents=[common], help="list archived runs (newest first)")
     lst.add_argument("-a", "--ammeter")

@@ -86,3 +86,31 @@ def test_cli_archive_merges_runs_into_another_directory(isolated_config, tmp_pat
     merged = run("run_tests.py", "archive", "--into", tmp_path / "archive", "--config", isolated_config)
     assert merged.returncode == 0 and "Merged 1 new run" in merged.stdout
     assert (tmp_path / "archive" / "index.jsonl").exists()
+
+
+def test_cli_lists_scenarios(isolated_config):
+    result = run("run_tests.py", "scenarios", "--config", isolated_config)
+    assert result.returncode == 0
+    assert "resilience_corrupted_data" in result.stdout and "expect failed" in result.stdout
+
+
+@pytest.mark.sanity
+def test_cli_negative_scenario_passes_when_the_framework_detects_the_fault(isolated_config):
+    result = run("run_tests.py", "run", "--scenario", "resilience_outage", "--config", isolated_config,
+                 "--no-save")
+    assert result.returncode == 0, result.stdout[-800:]
+    assert "Scenario 'resilience_outage': PASSED" in result.stdout
+    assert "entes: failed (expected failed)" in result.stdout
+
+
+def test_cli_scenario_fails_when_the_verdict_is_unexpected(isolated_config):
+    """CLI options sit on top of the scenario: without faults the negative scenario must fail."""
+    result = run("run_tests.py", "run", "--scenario", "resilience_outage", "--config", isolated_config,
+                 "--no-save", "--faults", "slow_device")
+    assert result.returncode == 1
+    assert "Scenario 'resilience_outage': FAILED" in result.stdout
+
+
+def test_cli_unknown_scenario_is_a_usage_error(isolated_config):
+    result = run("run_tests.py", "run", "--scenario", "nope", "--config", isolated_config)
+    assert result.returncode == 2 and "Unknown scenario" in result.stderr

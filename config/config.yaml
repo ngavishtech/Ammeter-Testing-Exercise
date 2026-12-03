@@ -92,3 +92,65 @@ error_simulation:
     slow_device:                    # latency close to the sampling interval -> jitter, missed slots
       delay_ms: 80
       delay_jitter_ms: 40
+
+# Configuration-driven testing (BON-3): named test scenarios. Run one with
+#   python run_tests.py run --scenario NAME        (list them: python run_tests.py scenarios)
+# Keys: description, ammeters ([all] or names), sampling (any two of the triad), acceptance and
+# client (merged over the base config), faults (error_simulation profile), tags,
+# expect (verdicts that count as success - e.g. [failed] for negative tests), ci (run in CI).
+scenarios:
+  smoke:
+    description: "Is every device alive and answering? One short run each."
+    ammeters: [all]
+    sampling: {measurements_count: 5, sampling_frequency_hz: 10}
+    tags: [smoke]
+  acceptance:
+    description: "Standard acceptance run per device; published to the archive and its trends."
+    ammeters: [all]
+    sampling: {measurements_count: 20, sampling_frequency_hz: 10}
+    tags: [acceptance]
+    ci: false                       # runs in tests/device/test_ammeter_acceptance.py, which publishes it
+  precision_timing:
+    description: "High-rate sampling with strict timing acceptance (SAM-4)."
+    ammeters: [entes]
+    sampling: {total_duration_seconds: 2, sampling_frequency_hz: 50}
+    acceptance: {max_frequency_error_pct: 5, max_jitter_p95_ms: 25}
+    tags: [timing]
+  soak:
+    description: "Long run for stability and drift; run manually or on a lab bench."
+    ammeters: [all]
+    sampling: {total_duration_seconds: 60, sampling_frequency_hz: 5}
+    tags: [soak]
+    ci: false
+  resilience_network:
+    description: "Flaky network: with a retry and a short timeout the run still meets a relaxed bar."
+    ammeters: [entes]
+    sampling: {measurements_count: 30, sampling_frequency_hz: 10}
+    client: {retries: 1, retry_delay_seconds: 0, timeout_seconds: 0.2}
+    acceptance: {min_success_rate: 0.6}
+    faults: flaky_network
+    tags: [resilience]
+    expect: [passed, degraded]
+  resilience_corrupted_data:
+    description: "Negative test: corrupted replies must be detected and fail the run."
+    ammeters: [entes]
+    sampling: {measurements_count: 30, sampling_frequency_hz: 10}
+    client: {retries: 0}
+    faults: corrupted_data
+    tags: [resilience, negative]
+    expect: [failed]
+  resilience_spikes:
+    description: "Negative test: spikes must fail the expected-range check (narrow-range devices)."
+    ammeters: [entes, circutor]     # Greenlee's 0.01-100 A range is too wide to catch x50 spikes
+    sampling: {measurements_count: 30, sampling_frequency_hz: 10}
+    faults: spikes
+    tags: [resilience, negative]
+    expect: [failed]
+  resilience_outage:
+    description: "Negative test: a device outage window must fail the run."
+    ammeters: [entes]
+    sampling: {measurements_count: 30, sampling_frequency_hz: 10}
+    client: {retries: 0}
+    faults: outage
+    tags: [resilience, negative]
+    expect: [failed]
