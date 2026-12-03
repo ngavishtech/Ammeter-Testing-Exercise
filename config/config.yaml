@@ -125,7 +125,7 @@ scenarios:
   resilience_network:
     description: "Flaky network: with a retry and a short timeout the run still meets a relaxed bar."
     ammeters: [entes]
-    sampling: {measurements_count: 30, sampling_frequency_hz: 10}
+    sampling: {measurements_count: 30, sampling_frequency_hz: 20}
     client: {retries: 1, retry_delay_seconds: 0, timeout_seconds: 0.2}
     acceptance: {min_success_rate: 0.6}
     faults: flaky_network
@@ -134,7 +134,7 @@ scenarios:
   resilience_corrupted_data:
     description: "Negative test: corrupted replies must be detected and fail the run."
     ammeters: [entes]
-    sampling: {measurements_count: 30, sampling_frequency_hz: 10}
+    sampling: {measurements_count: 30, sampling_frequency_hz: 20}
     client: {retries: 0}
     faults: corrupted_data
     tags: [resilience, negative]
@@ -142,14 +142,14 @@ scenarios:
   resilience_spikes:
     description: "Negative test: spikes must fail the expected-range check (narrow-range devices)."
     ammeters: [entes, circutor]     # Greenlee's 0.01-100 A range is too wide to catch x50 spikes
-    sampling: {measurements_count: 30, sampling_frequency_hz: 10}
+    sampling: {measurements_count: 30, sampling_frequency_hz: 20}
     faults: spikes
     tags: [resilience, negative]
     expect: [failed]
   resilience_outage:
     description: "Negative test: a device outage window must fail the run."
     ammeters: [entes]
-    sampling: {measurements_count: 30, sampling_frequency_hz: 10}
+    sampling: {measurements_count: 30, sampling_frequency_hz: 20}
     client: {retries: 0}
     faults: outage
     tags: [resilience, negative]

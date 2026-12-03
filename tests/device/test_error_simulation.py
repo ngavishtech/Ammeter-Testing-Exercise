@@ -32,7 +32,7 @@ PROFILES = {
 @pytest.mark.parametrize("profile", PROFILES)
 def test_injected_faults_are_classified_correctly(tmp_path, profile):
     expected_status, settings = PROFILES[profile]
-    overrides = isolated_overrides(tmp_path / "results", count=30, frequency=10, seed=3)
+    overrides = isolated_overrides(tmp_path / "results", count=30, frequency=20, seed=3)
     overrides["client"] = {"timeout_seconds": 0.3, "retries": 0}
     overrides["error_simulation"] = {"enabled": True, "seed": 3, "apply": {"entes": profile},
                                      "profiles": {profile: settings}}
@@ -66,7 +66,7 @@ def test_injected_faults_are_classified_correctly(tmp_path, profile):
 
 def test_retries_recover_transient_connection_faults(tmp_path):
     """With one retry, most resets are absorbed: the run sees far fewer connection errors."""
-    overrides = isolated_overrides(tmp_path / "results", count=30, frequency=10, seed=4)
+    overrides = isolated_overrides(tmp_path / "results", count=30, frequency=20, seed=4)
     overrides["client"] = {"retries": 1, "retry_delay_seconds": 0}
     overrides["error_simulation"] = {"enabled": True, "seed": 4, "apply": {"entes": "resets"},
                                      "profiles": {"resets": {"reset_rate": 0.2}}}

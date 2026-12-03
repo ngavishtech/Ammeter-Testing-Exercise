@@ -104,10 +104,16 @@ def test_cli_negative_scenario_passes_when_the_framework_detects_the_fault(isola
 
 
 def test_cli_scenario_fails_when_the_verdict_is_unexpected(isolated_config):
-    """CLI options sit on top of the scenario: without faults the negative scenario must fail."""
+    """CLI options sit on top of the scenario: with a fault-free profile the negative scenario
+    must report FAILED (exit 1). The profile injects nothing, so no runner can make it fail."""
+    import yaml
+
+    config = yaml.safe_load(isolated_config.read_text(encoding="utf-8"))
+    config["error_simulation"]["profiles"]["clean"] = {}
+    isolated_config.write_text(yaml.safe_dump(config), encoding="utf-8")
     result = run("run_tests.py", "run", "--scenario", "resilience_outage", "--config", isolated_config,
-                 "--no-save", "--faults", "slow_device")
-    assert result.returncode == 1
+                 "--no-save", "--faults", "clean")
+    assert result.returncode == 1, result.stdout[-800:]
     assert "Scenario 'resilience_outage': FAILED" in result.stdout
 
 

@@ -103,7 +103,7 @@ def test_a_held_connection_does_not_block_other_requests(emulator_specs):
     profile = FaultProfile(outage_after=None)
     with FaultProxy(emulator_specs["entes"], FaultProfile(timeout_rate=1.0, hold_s=3)) as held, \
             FaultProxy(emulator_specs["entes"], profile) as clean:
-        blocker = threading.Thread(target=lambda: pytest.raises(AmmeterConnectionError, read, held, 2))
+        blocker = threading.Thread(target=lambda: pytest.raises(AmmeterConnectionError, read, held, 0.5))
         blocker.start()
         time.sleep(0.05)
         started = time.perf_counter()
