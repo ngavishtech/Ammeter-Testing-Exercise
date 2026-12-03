@@ -22,6 +22,33 @@ This document records what was built, what was fixed, and **why**: the conceptua
 
 Status marks: ✅ done · 🟡 partial · 🔜 planned.
 
+## Design at a Glance (DEL-4, brief)
+
+The one-page version. The rest of this document gives the evidence and reasoning behind each point.
+
+1. **The README is the device contract, and config is its single source.** Ports, commands and ranges live only in `config/config.yaml`. Contract drift between three places was why nothing worked originally.
+2. **The existing emulators are fixed, not rewritten.** Formulas and the wire protocol are unchanged; 17 defects are fixed and each is logged with its root cause (§3.2).
+3. **One interface for every device.** `Ammeter.read() -> float`. Device differences are data, not code, so a fourth device is a config entry. The skeleton's `run_test(ammeter_type) -> Dict` is kept.
+4. **One result schema for every device.** Statistics, timing, consistency, range and named checks are rendered the same way in the console, JSON, the archive and Allure.
+5. **Sampling on absolute deadlines.** Any two of count, duration and frequency define the third. A precise sleep defeats OS timer coalescing, and timing quality (achieved Hz, jitter) is measured in every run instead of assumed.
+6. **Statistics that fit the data.** Sample std, Student-t CI and robust percentiles, because Greenlee's readings are strongly skewed. Undefined metrics are `None`, never a crash.
+7. **Verdicts that explain themselves.** Configurable checks produce `passed` / `degraded` / `failed` / `aborted`, each with a reason.
+8. **A plain-file archive.** JSON and CSV with an append-only index: zero dependencies, readable, publishable. Run IDs are time-sortable and globally unique.
+9. **GitHub as the archive.** Allure gives the single-run view and history trends, the `gh-pages` data branch is the permanent archive, and each CI run keeps its artifacts.
+10. **One runtime dependency (PyYAML).** Fewer installs, less supply-chain exposure (CON-2).
+11. **Tests built in.** Injected clock, seeds and OS-assigned ports keep the suite deterministic. The smoke, sanity and regression layers run on Windows, Linux and macOS.
+
+## Deliverables Checklist
+
+| Deliverable | Where | Status |
+|---|---|---|
+| DEL-1 Complete Python implementation | `src/`, `Ammeters/`, `main.py`, `run_tests.py` | ✅ core (Phases 1–2); bonus features in Phase 3 |
+| DEL-2 README with usage instructions | `README.md` | ✅ |
+| DEL-3 Sample test results | `sample_results/` (seeded session, list, compare); live [archive](https://ngavishtech.github.io/Ammeter-Testing-Exercise/) and [Allure report](https://ngavishtech.github.io/Ammeter-Testing-Exercise/allure/) | ✅ |
+| DEL-4 Brief documentation explaining design decisions | This section (brief) + §2.3 decision record (full) | ✅ |
+| PRE-3 Libraries installed, listed in the final documentation | §4, README | ✅ |
+| CON-1 Each fix explained | §3.2 fix log | ✅ |
+
 ---
 
 ## Contents
@@ -151,6 +178,7 @@ flowchart TB
 | D24 | **Test isolation from the CI archive + tag-filtered publishing** | Trust every test to pass its own directory | Found in the first CI run: `AMMETER_RESULTS_DIR` (set for device runs) overrode the integration tests' temporary archive, so their runs were published. Two independent safeguards now prevent it. |
 | D25 | **Test failures become GitHub annotations** (conftest hook, no plugin) | Read raw logs | The failing test, file, line and message appear on the run and pull request, and through the public API. |
 | D26 | **Precise sleep (chunked sleep + final spin) in the real clock** | Plain `time.sleep`; full busy-wait | Plain sleep oversleeps by tens of ms on macOS (timer coalescing). A full busy-wait burns a CPU core. 1 ms chunks keep every OS timer short, so it can't be delayed much, at 3–5 % CPU while waiting. |
+| D27 | **CI hygiene gate: no action may run on a deprecated Node.js runtime** | Fix warnings when noticed | GitHub only warns about deprecated runtimes (`upload-artifact@v5` still ran on node20). A smoke-gate script reads each action's `action.yml` and fails CI, so runs stay warning-free. |
 
 ---
 
