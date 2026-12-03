@@ -7,6 +7,12 @@ testing:
     sampling_frequency_hz: 10
     overrun_policy: skip            # skip: slots overrun by a slow request are recorded as missed
                                     # catch_up: read them immediately (may burst)
+  acceptance:                       # verdict rules for a run (passed / degraded / failed)
+    min_success_rate: 0.95          # share of slots that must return a valid reading
+    min_valid_samples: 2            # needed for std / CI
+    require_values_in_expected_range: true
+    max_frequency_error_pct: NULL   # e.g. 5 -> fail when the achieved rate is off by > 5 %
+    max_jitter_p95_ms: NULL         # e.g. 25 -> fail when slot start jitter p95 exceeds 25 ms
 
 # Device contract - single source of truth (matches README.md).
 #   expected_range: physical bounds of a valid reading, derived from each emulator's input ranges.
@@ -46,9 +52,12 @@ client:
   retry_delay_seconds: 0.05
 
 analysis:
-  statistical_metrics:
-  visualization:
-    enabled: true
+  # Always computed: count, mean, median, std (sample), min, max, range, CV, SEM, 95% CI,
+  # p05/p25/p75/p95, IQR, Tukey outliers; timing (success rate, achieved Hz, latency, jitter);
+  # consistency (drift, half-to-half change, control-chart violations).
+  control_limit_sigma: 3
+  visualization:                    # bonus - not implemented yet
+    enabled: false
     plot_types:
 
 result_management:
