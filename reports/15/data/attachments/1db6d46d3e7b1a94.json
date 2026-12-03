@@ -1,0 +1,33 @@
+{
+  "expect": [
+    "passed",
+    "degraded"
+  ],
+  "ammeters": [
+    "entes"
+  ],
+  "faults": "flaky_network",
+  "overrides": {
+    "testing": {
+      "sampling": {
+        "measurements_count": 30,
+        "total_duration_seconds": null,
+        "sampling_frequency_hz": 20
+      },
+      "acceptance": {
+        "min_success_rate": 0.6
+      }
+    },
+    "client": {
+      "retries": 1,
+      "retry_delay_seconds": 0,
+      "timeout_seconds": 0.2
+    },
+    "error_simulation": {
+      "enabled": true,
+      "apply": {
+        "entes": "flaky_network"
+      }
+    }
+  }
+}
