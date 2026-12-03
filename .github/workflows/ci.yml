@@ -113,7 +113,7 @@ jobs:
           {"name": "GitHub Actions", "type": "github", "buildOrder": ${{ github.run_number }},
            "buildName": "CI #${{ github.run_number }}",
            "buildUrl": "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}",
-           "reportUrl": "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/allure/"}
+           "reportUrl": "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/reports/${{ github.run_number }}/"}
           EOF
 
       - uses: actions/setup-java@v6
@@ -142,15 +142,25 @@ jobs:
             allure-report/
           retention-days: 30
 
-      - name: Assemble site (archive + report + landing page)
+      - name: Assemble site (archive + versioned reports + landing page)
         if: always() && github.event_name != 'pull_request'
+        env:
+          BUILD: ${{ github.run_number }}
+          KEEP_REPORTS: "20"
         run: |
-          mkdir -p site
+          mkdir -p site/reports
           if [ -d published/data ]; then cp -r published/data site/data; fi
+          if [ -d published/reports ]; then cp -r published/reports/. site/reports/; fi
           python run_tests.py archive --results-dir results --into site/data --tag acceptance
           python run_tests.py plot --trend all --results-dir site/data --out site/plots
+          # Allure gives results new IDs on every generation: keep each build's report at a permanent
+          # address so deep links and history entries keep working; /allure/ is the latest copy.
+          cp -r allure-report "site/reports/${BUILD}"
           cp -r allure-report site/allure
-          cp .github/pages/index.html site/index.html
+          ls -1 site/reports | grep -E '^[0-9]+$' | sort -n | head -n -"${KEEP_REPORTS}" | xargs -r -I{} rm -rf "site/reports/{}"
+          ls -1 site/reports | grep -E '^[0-9]+$' | sort -rn > site/reports/index.txt
+          # Build number in asset URLs: a new publication can never be hidden by a cached image.
+          sed "s/__BUILD__/${BUILD}/g" .github/pages/index.html > site/index.html
           touch site/.nojekyll
 
       - name: Publish to gh-pages

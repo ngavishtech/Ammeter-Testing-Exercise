@@ -183,6 +183,7 @@ flowchart TB
 | D28 | **Error simulation as a fault-injecting TCP proxy** with named, seeded profiles that count what they inject | Faulty emulator subclasses; mocking the client | Faults travel the real network path through every layer, the emulators stay untouched (CON-1), the proxy works in front of real hardware, and injected counts make the framework's handling provable. |
 | D29 | **Test scenarios as config, with expected verdicts** | Test cases in code; CLI recipes in docs | A reviewer reads the test definitions without reading code; adding a test is a config change; `expect` makes negative tests first-class; device tests and the published acceptance run are generated from the same definitions. |
 | D30 | **Charts as small multiples with entity colors from a validated palette; matplotlib as an optional extra** | seaborn/plotly; charts always on; dual-axis panels | One mature library, already the standard; static PNGs work in Allure, the archive and Pages; optional, so the core stays one dependency (CON-2). Validated colors and the no-dual-axis rule keep the charts honest and readable. |
+| D31 | **Versioned Allure reports (`/reports/<build>/`, newest 20) + `/allure/` as latest; build number in asset URLs** | Overwrite one report; rely on browser cache expiry | Found in review: Allure gives results new IDs on every generation, so links into a regenerated report returned 404, and cached chart images showed the previous publication. Versioned reports keep every link valid; versioned asset URLs make each publication visible immediately. |
 
 ---
 
@@ -366,11 +367,14 @@ flowchart LR
 
 | Need | Where |
 |---|---|
+| **Permanent report links** | `/reports/<build>/`: every CI build keeps its own Allure report (newest 20). Allure assigns new result IDs each time a report is generated, so links into a regenerated `/allure/` would break; versioned reports keep deep links and Allure history entries working (D31) |
 | **Single view of a run** | Allure report `/allure/`: every test with steps and attachments; device runs show their report, summary, samples CSV, metadata and each check as a step |
 | **Trends** | Allure's own widgets (pass/fail history, durations), kept across runs by restoring `history/` from the previous publication. **Measurement trends** (mean, std, CV, success over the last 20 runs) are attached to each device test and shown on the landing page |
 | **Per-run artifact** | The Actions artifact `test-run-<N>` (results, raw Allure results, report), kept 30 days |
 | **Permanent archive** | `gh-pages/data/`: every published run, cumulative. Each publication is a commit, so the branch history is itself versioned |
 | **Landing page** | `/index.html`: latest run per device and per-device trend tables read from `data/index.jsonl`, with links to each run's files |
+
+**Caching:** GitHub Pages caches files for about 10 minutes. The landing page requests the charts, the archive index and the report list with the build number in the URL (`?v=<build>`), so a new publication is never hidden behind a cached image.
 
 **One-time setup:** in the GitHub repository, open **Settings → Pages → Build and deployment → Deploy from a branch**, then select `gh-pages` and `/ (root)`. The branch is created by the first CI run on `main`.
 
