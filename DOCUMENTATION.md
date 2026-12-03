@@ -473,7 +473,7 @@ Faults      profile 'corrupted_data' injected: drop 3, error 4, nan 1 (32 reques
 | `component` | Real sockets: protocol, Phase 1 regressions, unified API, real-clock timing, fault proxy | Emulators on OS-assigned ports (parallel-safe) | 42 |
 | `integration` | Framework end to end; `main.py` and `run_tests.py` as subprocesses | Isolated configs (port 0, temp archive) | 25 |
 | `device` | Archived acceptance runs per ammeter + cross-device summary; error-simulation runs per fault profile; one test per config scenario | Allure attachments, archive trends, injected-vs-observed checks | 16 |
-| **total** | | | **235** (≈ 65 s locally; the matrix jobs skip `device`) |
+| **total** | | | **235** (≈ 50 s locally; the matrix jobs skip `device`) |
 
 | Suite | Purpose | Contents | Runtime | When |
 |---|---|---|---|---|

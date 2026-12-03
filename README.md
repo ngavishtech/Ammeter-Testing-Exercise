@@ -83,7 +83,7 @@ with AmmeterTestFramework() as framework:
 ```sh
 pytest -m smoke                 # < 2 s: is the build alive?
 pytest -m "sanity and unit"     # targeted checks of one area
-pytest                          # full regression (about 65 s)
+pytest                          # full regression (about 50 s)
 pytest --alluredir=allure-results   # with Allure results
 ```
 Layers: `unit` (pure logic, fake clock), `component` (real sockets, OS-assigned ports), `integration` (framework and CLIs as subprocesses), `device` (archived acceptance runs per ammeter).
