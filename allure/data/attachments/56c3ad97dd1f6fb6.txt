@@ -1,5 +1,0 @@
-WARNING  src.sampling.sampler:sampler.py:88 entes slot 5: 127.0.0.1:60885 - [Errno 104] Connection reset by peer
-WARNING  src.sampling.sampler:sampler.py:88 entes slot 6: 127.0.0.1:60885 - [Errno 104] Connection reset by peer
-WARNING  src.sampling.sampler:sampler.py:88 entes slot 7: 127.0.0.1:60885 - [Errno 104] Connection reset by peer
-WARNING  src.sampling.sampler:sampler.py:88 entes slot 8: 127.0.0.1:60885 - [Errno 104] Connection reset by peer
-WARNING  src.sampling.sampler:sampler.py:88 entes slot 9: 127.0.0.1:60885 - [Errno 104] Connection reset by peer

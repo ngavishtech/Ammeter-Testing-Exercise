@@ -25,8 +25,8 @@
 <h1>Ammeter Testing Framework</h1>
 <p class="lead">Published by CI on every push to <code>main</code> and nightly.</p>
 <nav>
-  <a href="allure/">Allure report: latest (build 17)</a>
-  <a href="reports/17/">Permanent link to this build's report</a>
+  <a href="allure/">Allure report: latest (build 18)</a>
+  <a href="reports/18/">Permanent link to this build's report</a>
   <a href="data/index.jsonl">Run archive index (JSONL)</a>
 </nav>
 
@@ -44,14 +44,14 @@
 const fmt = v => (v === null || v === undefined) ? "-" : Number(v).toPrecision(6).replace(/\.?0+$/, "");
 const pct = v => (v === null || v === undefined) ? "-" : Number(v).toFixed(1) + "%";
 const cell = (v, cls = "num") => `<td class="${cls}">${v}</td>`;
-fetch("reports/index.txt?v=17").then(r => r.ok ? r.text() : Promise.reject(r.status)).then(text => {
+fetch("reports/index.txt?v=18").then(r => r.ok ? r.text() : Promise.reject(r.status)).then(text => {
   const builds = text.split("\n").filter(Boolean);
   document.querySelector("#reports").innerHTML = builds.map(b => `<a href="reports/${b}/">CI #${b}</a>`).join(" · ");
 }).catch(() => { document.querySelector("#reports").textContent = "No versioned reports yet."; });
 
 const files = id => `<a href="data/runs/${id}/plots/run_overview.png">chart</a> · <a href="data/runs/${id}/summary.json">summary</a> · <a href="data/runs/${id}/samples.csv">samples</a> · <a href="data/runs/${id}/metadata.json">metadata</a>`;
 
-fetch("data/index.jsonl?v=17").then(r => r.ok ? r.text() : Promise.reject(r.status)).then(text => {
+fetch("data/index.jsonl?v=18").then(r => r.ok ? r.text() : Promise.reject(r.status)).then(text => {
   const runs = text.split("\n").filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } })
                    .filter(Boolean).sort((a, b) => a.run_id.localeCompare(b.run_id));
   const byAmmeter = {};
@@ -70,7 +70,7 @@ fetch("data/index.jsonl?v=17").then(r => r.ok ? r.text() : Promise.reject(r.stat
     const rows = list.slice(-20).reverse().map(r =>
       `<tr><td>${r.run_id}</td><td class="${r.status}">${r.status}</td>` + cell(fmt(r.mean)) + cell(fmt(r.std)) +
       cell(pct(r.cv_pct)) + cell(pct(r.success_rate === null ? null : r.success_rate * 100)) + `<td>${r.ci_run || "-"}</td></tr>`);
-    return `<h3>${name}</h3><img class="chart" src="plots/trend_${name}.png?v=17" alt="${name}: run mean and spread over the last archived runs (values in the table below)" loading="lazy"><table><tr><th>Run ID</th><th>Status</th><th>Mean</th><th>Std</th><th>CV</th><th>Success</th><th>CI run</th></tr>${rows.join("")}</table>`;
+    return `<h3>${name}</h3><img class="chart" src="plots/trend_${name}.png?v=18" alt="${name}: run mean and spread over the last archived runs (values in the table below)" loading="lazy"><table><tr><th>Run ID</th><th>Status</th><th>Mean</th><th>Std</th><th>CV</th><th>Success</th><th>CI run</th></tr>${rows.join("")}</table>`;
   }).join("");
 }).catch(() => {
   document.querySelector("#latest").innerHTML = "<tr><td class='muted'>No archive published yet.</td></tr>";
