@@ -1,0 +1,27 @@
+{
+  "expect": [
+    "failed"
+  ],
+  "ammeters": [
+    "entes"
+  ],
+  "faults": "corrupted_data",
+  "overrides": {
+    "testing": {
+      "sampling": {
+        "measurements_count": 30,
+        "total_duration_seconds": null,
+        "sampling_frequency_hz": 10
+      }
+    },
+    "client": {
+      "retries": 0
+    },
+    "error_simulation": {
+      "enabled": true,
+      "apply": {
+        "entes": "corrupted_data"
+      }
+    }
+  }
+}
