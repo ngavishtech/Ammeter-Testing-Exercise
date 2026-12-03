@@ -61,3 +61,5 @@ analysis:
     plot_types:
 
 result_management:
+  results_dir: results              # local archive (git-ignored); env AMMETER_RESULTS_DIR overrides
+  tags: []                          # free labels stored with every run, e.g. [nightly, lab-bench-2]
