@@ -149,13 +149,19 @@ class ResultStore:
         return entries
 
     # ------------------------------------------------------------------ archive sync
-    def merge_from(self, other: "ResultStore") -> int:
-        """Copy runs that exist in ``other`` but not here (used to publish into the archive)."""
+    def merge_from(self, other: "ResultStore", tag: Optional[str] = None) -> int:
+        """Copy runs that exist in ``other`` but not here (used to publish into the archive).
+
+        ``tag`` restricts the merge to runs carrying that tag, e.g. only ``acceptance`` runs are
+        published, never runs created by the framework's own tests.
+        """
         known = {e["run_id"] for e in self._read_index()}
         added = 0
         for entry in sorted(other._read_index(), key=lambda e: e["run_id"]):
             run_id = entry["run_id"]
             if run_id in known or not other.run_dir(run_id).exists():
+                continue
+            if tag is not None and tag not in (entry.get("tags") or []):
                 continue
             shutil.copytree(other.run_dir(run_id), self.run_dir(run_id))
             self._append_index(entry)

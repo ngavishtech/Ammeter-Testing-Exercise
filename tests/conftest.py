@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import platform
+import sys
 from pathlib import Path
 from typing import Dict
 
@@ -28,6 +29,28 @@ def pytest_collection_modifyitems(items):
         for layer in LAYERS:
             if layer in parts:
                 item.add_marker(getattr(pytest.mark, layer))
+
+
+@pytest.fixture(autouse=True)
+def _isolate_archive_environment(request, monkeypatch):
+    """Only device runs may write to the CI archive; every other test uses its own temp archive."""
+    if "device" not in Path(str(request.node.fspath)).parts:
+        monkeypatch.delenv("AMMETER_RESULTS_DIR", raising=False)
+        monkeypatch.delenv("AMMETER_ARCHIVE_DIR", raising=False)
+
+
+def pytest_runtest_logreport(report):
+    """On GitHub Actions, surface each failure as an annotation (file, line, message)."""
+    if os.environ.get("GITHUB_ACTIONS") != "true" or not report.failed:
+        return
+    path, line, _ = report.location
+    crash = getattr(report.longrepr, "reprcrash", None)
+    message = crash.message if crash is not None else str(report.longrepr)[-1500:]
+    message = message[:1500].replace("%", "%25").replace(chr(13), "%0D").replace(chr(10), "%0A")
+    title = report.nodeid.replace(",", ";").replace("::", " ")
+    annotation = f"::error file={path},line={(line or 0) + 1},title={title}::{message}"
+    sys.__stdout__.write(chr(10) + annotation + chr(10))   # own line, so GitHub parses it
+    sys.__stdout__.flush()
 
 
 @pytest.fixture(autouse=True)

@@ -153,3 +153,15 @@ def test_environment_metadata_excludes_host_and_user_names():
     assert {"os", "python", "git_commit"} <= set(env)
     text = json.dumps(env).lower()
     assert "hostname" not in text and "user" not in text
+
+
+def test_merge_can_be_restricted_to_a_tag(tmp_path):
+    """CI publishes only acceptance runs, never runs created by the framework's own tests."""
+    archive, local = ResultStore(tmp_path / "archive"), ResultStore(tmp_path / "local")
+    tagged, untagged = make_run(), make_run()
+    tagged.metadata["tags"] = ["acceptance"]
+    untagged.metadata["tags"] = []
+    local.save(tagged)
+    local.save(untagged)
+    assert archive.merge_from(local, tag="acceptance") == 1
+    assert [e["run_id"] for e in archive.list_runs()] == [tagged.run_id]

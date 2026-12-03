@@ -15,7 +15,8 @@ RESULT_KEYS = {"run_id", "ammeter", "status", "metadata", "summary", "checks", "
 
 @pytest.fixture
 def framework(tmp_path):
-    with AmmeterTestFramework(CONFIG, overrides=isolated_overrides(tmp_path / "results")) as fw:
+    results = tmp_path / "results"
+    with AmmeterTestFramework(CONFIG, overrides=isolated_overrides(results), results_dir=str(results)) as fw:
         yield fw
 
 

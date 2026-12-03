@@ -7,7 +7,7 @@
     python run_tests.py list [-a entes] [--status failed] [--limit 20]
     python run_tests.py show RUN_ID [--samples]
     python run_tests.py compare RUN_ID RUN_ID [...]  # first run is the baseline
-    python run_tests.py archive --into DIR           # merge local runs into another archive
+    python run_tests.py archive --into DIR [--tag T] # merge local runs into another archive
 
 Exit codes: 0 = every run passed (or degraded within limits), 1 = a run failed or was aborted,
 2 = configuration / usage error, 3 = an emulator or device could not be started.
@@ -89,8 +89,9 @@ def cmd_compare(args: argparse.Namespace) -> int:
 
 
 def cmd_archive(args: argparse.Namespace) -> int:
-    added = ResultStore(Path(args.into)).merge_from(_store(args))
-    print(f"Merged {added} new run(s) into {args.into}")
+    added = ResultStore(Path(args.into)).merge_from(_store(args), tag=args.tag)
+    scope = f" tagged '{args.tag}'" if args.tag else ""
+    print(f"Merged {added} new run(s){scope} into {args.into}")
     return EXIT_OK
 
 
@@ -133,6 +134,7 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
 
     arc = sub.add_parser("archive", parents=[common], help="merge local runs into another archive")
     arc.add_argument("--into", required=True)
+    arc.add_argument("--tag", help="only merge runs carrying this tag")
     arc.set_defaults(func=cmd_archive)
     return parser.parse_args(argv)
 
