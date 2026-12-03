@@ -24,6 +24,7 @@ from src.devices.ammeter import Ammeter, build_ammeters
 from src.devices.registry import load_ammeter_specs, select_ammeters
 from src.emulation.faults import FaultProfile, FaultProxy, start_fault_proxies
 from src.emulation.manager import EmulatorManager
+from src.reporting import plots
 from src.sampling.clock import Clock
 from src.sampling.plan import SamplingPlan
 from src.sampling.sampler import Sampler
@@ -42,7 +43,13 @@ class AmmeterTestFramework:
         testing = self.config.get("testing") or {}
         self.plan = SamplingPlan.from_config(testing.get("sampling"))
         self.acceptance = testing.get("acceptance") or {}
-        self.control_sigma = float((self.config.get("analysis") or {}).get("control_limit_sigma", 3))
+        analysis = self.config.get("analysis") or {}
+        self.control_sigma = float(analysis.get("control_limit_sigma", 3))
+        visualization = analysis.get("visualization") or {}
+        self.plots_enabled = bool(visualization.get("enabled", False)) and plots.available()
+        if visualization.get("enabled") and not self.plots_enabled:
+            log.warning("Visualization enabled but matplotlib is not installed "
+                        "(pip install -r requirements-viz.txt) - continuing without charts")
 
         results = self.config.get("result_management") or {}
         root = Path(results_dir or os.environ.get("AMMETER_RESULTS_DIR")
@@ -148,6 +155,7 @@ class AmmeterTestFramework:
             "seed": self.emulator_cfg.get("seed"),
             "tags": sorted(set(self.tags) | set(tags or [])),
             "error_simulation": fault_info,
+            "plots": ["plots/run_overview.png"] if (self.plots_enabled and save) else [],
             "environment": environment(),
             "config_hash": config_hash(self.config),
             "config": self.config,
@@ -156,6 +164,11 @@ class AmmeterTestFramework:
                         summary=summary, checks=checks, samples=sampling.samples)
         if save:
             self.store.save(run)
+            if self.plots_enabled:
+                try:
+                    plots.plot_run(run, self.store.run_dir(run_id) / "plots" / "run_overview.png")
+                except Exception:          # a chart must never lose a measured run
+                    log.exception("Could not render the chart for run %s", run_id)
         log.info("Run %s finished: %s", run_id, status.value)
         return run
 

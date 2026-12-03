@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from src.core.models import RunStatus
+from src.reporting import plots
 from src.reporting.console import format_run, format_summary_table, num
 from src.storage.result_store import ResultStore
 from src.testing.scenarios import get_scenario
@@ -90,6 +91,7 @@ def test_device_acceptance(device_framework, archive, name):
                                 **run.summary})
         attach_file(run_dir / "samples.csv", "Samples (CSV)")
         attach_file(run_dir / "metadata.json", "Metadata")
+        attach_file(run_dir / "plots" / "run_overview.png", "Chart: run overview")
 
     with step("Measurement trend vs published archive"):
         if archive is None:
@@ -97,7 +99,11 @@ def test_device_acceptance(device_framework, archive, name):
         else:
             current = next(e for e in device_framework.store.list_runs(ammeter=name)
                            if e["run_id"] == run.run_id)
-            attach_text("Trend (last runs)", trend_table(archive.history(name, limit=TREND_RUNS), current))
+            history = archive.history(name, limit=TREND_RUNS)
+            attach_text("Trend (last runs)", trend_table(history, current))
+            if plots.available():
+                attach_file(plots.plot_trend(history + [current], name, run_dir / "plots" / "trend.png",
+                                             current_run_id=run.run_id), "Chart: measurement trend")
 
     for check in run.checks:
         with step(f"[{'PASS' if check.passed else 'FAIL'}] {check.name}: {check.detail}"):
@@ -106,7 +112,7 @@ def test_device_acceptance(device_framework, archive, name):
     assert run.status in (RunStatus.PASSED, RunStatus.DEGRADED), "; ".join(failed)
 
 
-def test_cross_device_summary():
+def test_cross_device_summary(tmp_path):
     """The session-level view: one row per device, same columns (API-2)."""
     if allure:
         allure.dynamic.title("Cross-device summary")
@@ -115,4 +121,7 @@ def test_cross_device_summary():
         pytest.skip(f"device runs not executed in this session: {', '.join(missing)}")
     table = format_summary_table(_RUNS[n] for n in AMMETERS)
     attach_text("Summary table", table)
+    if plots.available():
+        chart = plots.plot_comparison([_RUNS[n] for n in AMMETERS], tmp_path / "comparison.png")
+        attach_file(chart, "Chart: devices compared")
     assert all(_RUNS[n].summary["statistics"]["count"] > 0 for n in AMMETERS)

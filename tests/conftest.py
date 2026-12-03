@@ -117,6 +117,7 @@ def isolated_overrides(results_dir: Path, count: int = 5, frequency: float = 10,
         "testing": {"sampling": {"measurements_count": count, "total_duration_seconds": None,
                                  "sampling_frequency_hz": frequency}},
         "result_management": {"results_dir": str(results_dir)},
+        "analysis": {"visualization": {"enabled": False}},     # charts have their own tests (speed)
     }
 
 

@@ -148,6 +148,7 @@ jobs:
           mkdir -p site
           if [ -d published/data ]; then cp -r published/data site/data; fi
           python run_tests.py archive --results-dir results --into site/data --tag acceptance
+          python run_tests.py plot --trend all --results-dir site/data --out site/plots
           cp -r allure-report site/allure
           cp .github/pages/index.html site/index.html
           touch site/.nojekyll

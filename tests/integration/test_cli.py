@@ -120,3 +120,21 @@ def test_cli_scenario_fails_when_the_verdict_is_unexpected(isolated_config):
 def test_cli_unknown_scenario_is_a_usage_error(isolated_config):
     result = run("run_tests.py", "run", "--scenario", "nope", "--config", isolated_config)
     assert result.returncode == 2 and "Unknown scenario" in result.stderr
+
+
+def test_cli_plot_runs_comparison_and_trend(isolated_config, tmp_path):
+    pytest.importorskip("matplotlib")
+    for _ in range(2):
+        run("run_tests.py", "run", "--config", isolated_config, "-a", "entes", "-n", "3", "-f", "10")
+    listed = run("run_tests.py", "list", "--config", isolated_config)
+    run_ids = [line.split()[0] for line in listed.stdout.splitlines()[2:]]
+    result = run("run_tests.py", "plot", *run_ids, "--trend", "all", "--out", tmp_path / "charts",
+                 "--config", isolated_config)
+    assert result.returncode == 0, result.stderr
+    names = sorted(p.name for p in (tmp_path / "charts").iterdir())
+    assert names == sorted(["comparison.png", "trend_entes.png"] + [f"run_{r}.png" for r in run_ids])
+
+
+def test_cli_plot_without_arguments_is_a_usage_error(isolated_config):
+    result = run("run_tests.py", "plot", "--config", isolated_config)
+    assert result.returncode == 2 and "Nothing to plot" in result.stderr

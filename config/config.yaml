@@ -57,9 +57,9 @@ analysis:
   # p05/p25/p75/p95, IQR, Tukey outliers; timing (success rate, achieved Hz, latency, jitter);
   # consistency (drift, half-to-half change, control-chart violations).
   control_limit_sigma: 3
-  visualization:                    # bonus - not implemented yet
-    enabled: false
-    plot_types:
+  visualization:                    # charts (optional: pip install -r requirements-viz.txt)
+    enabled: true                   # per run: plots/run_overview.png next to the archived files
+                                    # more: python run_tests.py plot RUN_ID ... | --trend NAME
 
 result_management:
   results_dir: results              # local archive (git-ignored); env AMMETER_RESULTS_DIR overrides

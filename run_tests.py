@@ -11,6 +11,8 @@
     python run_tests.py show RUN_ID [--samples]
     python run_tests.py compare RUN_ID RUN_ID [...]  # first run is the baseline
     python run_tests.py archive --into DIR [--tag T] # merge local runs into another archive
+    python run_tests.py plot RUN_ID [RUN_ID ...]     # run charts; 2+ runs also get a device comparison
+    python run_tests.py plot --trend entes           # measurement trend from the archive (or: all)
 
 Exit codes: 0 = every run passed (or degraded within limits) - for --scenario: every run ended
 with a verdict the scenario expects; 1 = a run failed or was aborted (scenario: unexpected verdict),
@@ -128,6 +130,33 @@ def cmd_compare(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_plot(args: argparse.Namespace) -> int:
+    from src.reporting import plots
+    if not plots.available():
+        raise ConfigError("Charts need matplotlib: pip install -r requirements-viz.txt")
+    store = _store(args)
+    out = Path(args.out) if args.out else store.root / "plots"
+    written = []
+    if args.trend:
+        names = sorted({e["ammeter"] for e in store.list_runs()}) if args.trend == "all" else [args.trend]
+        for name in names:
+            history = store.history(name, limit=args.limit)
+            if not history:
+                raise ConfigError(f"No archived runs for '{name}' in {store.root}")
+            written.append(plots.plot_trend(history, name, out / f"trend_{name}.png"))
+    runs = [store.load(run_id) for run_id in args.run_ids]
+    for run in runs:
+        target = (out / f"run_{run.run_id}.png") if args.out else store.run_dir(run.run_id) / "plots" / "run_overview.png"
+        written.append(plots.plot_run(run, target))
+    if len(runs) >= 2:
+        written.append(plots.plot_comparison(runs, out / "comparison.png"))
+    if not written:
+        raise ConfigError("Nothing to plot: give RUN_IDs and/or --trend NAME")
+    for path in written:
+        print(relative_to_project(path))
+    return EXIT_OK
+
+
 def cmd_archive(args: argparse.Namespace) -> int:
     added = ResultStore(Path(args.into)).merge_from(_store(args), tag=args.tag)
     scope = f" tagged '{args.tag}'" if args.tag else ""
@@ -177,6 +206,13 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     cmp_ = sub.add_parser("compare", parents=[common], help="compare archived runs")
     cmp_.add_argument("run_ids", nargs="+")
     cmp_.set_defaults(func=cmd_compare)
+
+    plt_ = sub.add_parser("plot", parents=[common], help="charts: runs, device comparison, trends")
+    plt_.add_argument("run_ids", nargs="*", help="runs to chart (2+ also produce comparison.png)")
+    plt_.add_argument("--trend", metavar="AMMETER", help="trend chart from the archive ('all' for every device)")
+    plt_.add_argument("--limit", type=int, default=20, help="runs in a trend (default 20)")
+    plt_.add_argument("--out", help="output directory (default: <archive>/plots)")
+    plt_.set_defaults(func=cmd_plot)
 
     arc = sub.add_parser("archive", parents=[common], help="merge local runs into another archive")
     arc.add_argument("--into", required=True)
