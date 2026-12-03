@@ -1,0 +1,8 @@
+Run ID                                   Status          Mean         Std      CV  Success
+20261203T075123948Z_circutor_230c9fcb    passed     0.0290288   0.0165483     57%     100%
+20261203T075128003Z_circutor_eada1824    passed     0.0340246   0.0166146   48.8%     100%
+20261203T075128558Z_circutor_8280ad04    passed     0.0340246   0.0166146   48.8%     100%
+20261203T075128962Z_circutor_ca5a7477    passed     0.0313071   0.0187718     60%     100%
+20261203T075601110Z_circutor_5fddf3d4    passed     0.0269944   0.0134943     50%     100%  <- this run
+
+Historical mean of run means: 0.0320963 (std 0.00241309, 4 runs); this run: 0.0269944

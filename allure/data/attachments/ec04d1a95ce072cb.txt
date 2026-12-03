@@ -1,1 +1,0 @@
-No published archive available (first run, or AMMETER_ARCHIVE_DIR unset).

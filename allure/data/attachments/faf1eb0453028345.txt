@@ -1,0 +1,9 @@
+Run ID                                   Status          Mean         Std      CV  Success
+20261203T075120136Z_greenlee_6b8df5b9    passed      0.265657    0.429279    162%     100%
+20261203T075127621Z_greenlee_8f3c431f    passed       0.29346    0.588682    201%     100%
+20261203T075128194Z_greenlee_b480aaba    passed       0.29346    0.588682    201%     100%
+20261203T075129132Z_greenlee_68fd080d    passed      0.154678     0.10594   68.5%     100%
+20261203T075129319Z_greenlee_f59c15d0    passed      0.154678     0.10594   68.5%     100%
+20261203T075557300Z_greenlee_ecd82830    passed      0.316581    0.499904    158%     100%  <- this run
+
+Historical mean of run means: 0.232386 (std 0.0718404, 5 runs); this run: 0.316581
