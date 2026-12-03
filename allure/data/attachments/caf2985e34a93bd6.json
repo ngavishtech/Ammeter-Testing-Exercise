@@ -1,0 +1,74 @@
+{
+  "status": "passed",
+  "checks": [
+    {
+      "name": "success_rate",
+      "passed": true,
+      "detail": "100.0% of 20 slots OK (min 95%); 0 connection, 0 protocol, 0 missed"
+    },
+    {
+      "name": "min_valid_samples",
+      "passed": true,
+      "detail": "20 valid readings (min 2)"
+    },
+    {
+      "name": "values_in_expected_range",
+      "passed": true,
+      "detail": "0 reading(s) outside [0.001, 0.1]"
+    }
+  ],
+  "unit": "A",
+  "statistics": {
+    "count": 20,
+    "mean": 0.03729493608089548,
+    "median": 0.04025323365158767,
+    "std": 0.016689742349017312,
+    "min": 0.009846411450862125,
+    "max": 0.06342020025245518,
+    "range": 0.05357378880159305,
+    "cv_pct": 44.75069299707613,
+    "sem": 0.003731939841935973,
+    "ci95_low": 0.029483985991723485,
+    "ci95_high": 0.04510588617006747,
+    "p05": 0.013246561822947919,
+    "p25": 0.023202444973332216,
+    "p75": 0.0520499305565585,
+    "p95": 0.05767395136645629,
+    "iqr": 0.028847485583226286,
+    "outliers": 0
+  },
+  "timing": {
+    "slots": 20,
+    "ok": 20,
+    "connection_errors": 0,
+    "protocol_errors": 0,
+    "missed": 0,
+    "success_rate": 1.0,
+    "planned_frequency_hz": 10.0,
+    "achieved_frequency_hz": 9.99999214737458,
+    "frequency_error_pct": 7.852625419246806e-05,
+    "elapsed_s": 1.9011451800000003,
+    "latency_mean_ms": 0.41716414999974916,
+    "latency_p95_ms": 0.4518444500011048,
+    "latency_max_ms": 1.1337440000005472,
+    "jitter_mean_ms": 0.003265949997140194,
+    "jitter_p95_ms": 0.004151149998943282,
+    "jitter_max_ms": 0.004419999997562485
+  },
+  "consistency": {
+    "drift_per_sample": 0.00022085154583657526,
+    "drift_pct_of_mean": 11.251338148946296,
+    "half_change_pct": -1.4753648138279545,
+    "control_low": -0.012774290966156461,
+    "control_high": 0.08736416312794743,
+    "out_of_control": 0
+  },
+  "range": {
+    "expected": [
+      0.001,
+      0.1
+    ],
+    "out_of_range": 0,
+    "out_of_range_indexes": []
+  }
+}
