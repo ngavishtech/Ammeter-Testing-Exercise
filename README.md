@@ -45,6 +45,7 @@ python run_tests.py run                          # every ammeter, plan from conf
 python run_tests.py run -a entes -n 50 -f 25     # one ammeter, 50 readings at 25 Hz
 python run_tests.py run -d 10 -f 5 --seed 7      # 10 s at 5 Hz, reproducible readings
 python run_tests.py run --json                   # machine-readable output
+python run_tests.py run -a entes --faults corrupted_data   # error simulation (profiles in config)
 python run_tests.py list [-a entes] [--status failed]
 python run_tests.py show RUN_ID [--samples]
 python run_tests.py compare RUN_ID RUN_ID ...    # first run is the baseline
@@ -71,6 +72,7 @@ with AmmeterTestFramework() as framework:
 - `testing.acceptance`: verdict rules (minimum success rate, expected range, optional frequency and jitter limits).
 - `ammeters`: the device contract (host, port, command, unit, expected range). A new device type is a new entry here.
 - `emulators`, `client`: autostart, timeouts, retries, seed.
+- `error_simulation`: fault profiles (timeouts, resets, drops, garbage, NaN, spikes, outages, delays) and which ammeter gets which.
 - `result_management`: archive directory (environment variable `AMMETER_RESULTS_DIR` overrides it), tags.
 
 ## Tests
@@ -78,7 +80,7 @@ with AmmeterTestFramework() as framework:
 ```sh
 pytest -m smoke                 # < 2 s: is the build alive?
 pytest -m "sanity and unit"     # targeted checks of one area
-pytest                          # full regression (about 20 s)
+pytest                          # full regression (about 40 s)
 pytest --alluredir=allure-results   # with Allure results
 ```
 Layers: `unit` (pure logic, fake clock), `component` (real sockets, OS-assigned ports), `integration` (framework and CLIs as subprocesses), `device` (archived acceptance runs per ammeter).
@@ -96,6 +98,7 @@ src/
   core/models.py             one result schema for every device
   devices/                   Ammeter interface (read() -> float), registry from config
   emulation/manager.py       start / ready / stop the emulators
+  emulation/faults.py        error simulation: fault-injecting TCP proxy
   sampling/                  sampling plan (count / duration / frequency) and deadline sampler
   analysis/                  statistics, timing quality, consistency, acceptance verdict
   storage/                   run archive (run ID, metadata, index, compare, merge)

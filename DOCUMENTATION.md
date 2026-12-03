@@ -6,7 +6,7 @@ This document records what was built, what was fixed, and **why**: the conceptua
 |---|---|---|
 | 1 | Make the system work (PRE-2), minimize dependencies (PRE-3), harden the emulator infrastructure | ✅ Done (tag `phase-1`) |
 | 2 | Problem statement 1–4: unified API and reporting, sampling, analysis, result management; test suite; CI with Allure and a GitHub archive | ✅ Done |
-| 3 | Bonus challenges: accuracy assessment (ACC), visualization, error simulation | 🔜 Planned |
+| 3 | Bonus challenges: error simulation ✅, configuration-driven scenarios, visualization, accuracy assessment | 🟡 In progress |
 
 **Conventions.** Requirement IDs refer to `Exam/ammeter-test-specification.md`:
 - `PRE-1..3`: Before You Start.
@@ -57,10 +57,11 @@ The one-page version. The rest of this document gives the evidence and reasoning
 3. [Phase 1: Making the System Work (PRE-2)](#3-phase-1-making-the-system-work-pre-2)
 4. [Dependencies (PRE-3)](#4-dependencies-pre-3)
 5. [Phase 2: The Problem Statement, Item by Item](#5-phase-2-the-problem-statement-item-by-item)
-6. [Test Strategy and Suite](#6-test-strategy-and-suite)
-7. [What the System Produces: Output Examples](#7-what-the-system-produces-output-examples)
-8. [Requirement Coverage Status](#8-requirement-coverage-status)
-9. [Known Limitations and Next Steps](#9-known-limitations-and-next-steps)
+6. [Phase 3: Bonus Challenges](#6-phase-3-bonus-challenges)
+7. [Test Strategy and Suite](#7-test-strategy-and-suite)
+8. [What the System Produces: Output Examples](#8-what-the-system-produces-output-examples)
+9. [Requirement Coverage Status](#9-requirement-coverage-status)
+10. [Known Limitations and Next Steps](#10-known-limitations-and-next-steps)
 
 ---
 
@@ -179,6 +180,7 @@ flowchart TB
 | D25 | **Test failures become GitHub annotations** (conftest hook, no plugin) | Read raw logs | The failing test, file, line and message appear on the run and pull request, and through the public API. |
 | D26 | **Precise sleep (chunked sleep + final spin) in the real clock** | Plain `time.sleep`; full busy-wait | Plain sleep oversleeps by tens of ms on macOS (timer coalescing). A full busy-wait burns a CPU core. 1 ms chunks keep every OS timer short, so it can't be delayed much, at 3–5 % CPU while waiting. |
 | D27 | **CI hygiene gate: no action may run on a deprecated Node.js runtime** | Fix warnings when noticed | GitHub only warns about deprecated runtimes (`upload-artifact@v5` still ran on node20). A smoke-gate script reads each action's `action.yml` and fails CI, so runs stay warning-free. |
+| D28 | **Error simulation as a fault-injecting TCP proxy** with named, seeded profiles that count what they inject | Faulty emulator subclasses; mocking the client | Faults travel the real network path through every layer, the emulators stay untouched (CON-1), the proxy works in front of real hardware, and injected counts make the framework's handling provable. |
 
 ---
 
@@ -191,7 +193,7 @@ flowchart TB
 - The client printed values instead of returning them.
 
 ### 3.2 Fix log
-Each row was reproduced before the fix and is now covered by an automated regression test (§6). Severity: 🔴 blocker · 🟠 major · 🟡 minor.
+Each row was reproduced before the fix and is now covered by an automated regression test (§7). Severity: 🔴 blocker · 🟠 major · 🟡 minor.
 
 | # | Sev | File | Problem | Root cause | Fix |
 |---|---|---|---|---|---|
@@ -212,6 +214,7 @@ Each row was reproduced before the fix and is now covered by an automated regres
 | B15 | 🟡 | `client.py` | A prefix of a valid command waited 2 s | Server can't know more bytes aren't coming | Client half-close (D2) |
 | B16 | 🟡 | `base_ammeter.py` *(found by the Phase 2 tests)* | An oversized request (> 4 KB) got "connection reset" instead of `ERROR` | Closing a socket with unread input makes TCP send RST | Half-close and bounded drain before closing |
 | B17 | 🟠 | `src/sampling/clock.py` *(found by CI on macOS)* | Slot starts 40–70 ms late on macOS runners; at 50 Hz slots were missed | macOS coalesces timers: a 90 ms `time.sleep` returned tens of ms late, and the slack grows with the requested duration | Precise sleep: 1 ms chunks + 1 ms final busy-wait. CI on macOS: 5 ms chunks still slipped ~10 ms (median), hence 1 ms. Locally: overshoot 0.39 ms → 0.002 ms at 3–5 % CPU while waiting (D26) |
+| B18 | 🟡 | `client.py` *(found by error simulation)* | Error messages could contain non-ASCII characters from a garbled reply and crash a caller printing them on a non-UTF-8 console | Replies were quoted with `repr()`, which keeps non-ASCII text | Device replies are quoted with `ascii()` in every error message |
 | F1 | 🔴 | `test_framework.py` | `NameError: Dict` | Missing import | Import added |
 | F2 | 🔴 | environment | `ModuleNotFoundError: yaml` | Nothing installed | venv + trimmed requirements |
 | F3 | 🟠 | packages | No `__init__.py` files | Implicit namespace packages | Added |
@@ -370,29 +373,76 @@ flowchart LR
 
 ---
 
-## 6. Test Strategy and Suite
+## 6. Phase 3: Bonus Challenges
 
-### 6.1 Two kinds of testing
+### 6.1 Error simulation (BON-1)
+**What:** a **fault-injecting TCP proxy** (`src/emulation/faults.py`) sits between the framework and a device and decides, per request, whether to forward it or inject a fault:
+
+```mermaid
+flowchart LR
+  FW[Framework] -->|TCP| FP["FaultProxy<br>profile + seed"]
+  FP -->|"forward (most requests)"| EMU["Emulator or real device"]
+  FP -.->|"inject: timeout, reset, drop, ERROR,<br>garbage, NaN, spike, delay, outage"| FW
+```
+
+| Fault | What the proxy does | What the framework must record |
+|---|---|---|
+| `delay_ms` (+ jitter) | waits before replying | higher latency; jitter or missed slots if close to the interval |
+| `timeout` | keeps the connection silent | `connection_error` (client timeout) |
+| `reset` | aborts the connection (TCP RST) | `connection_error`; recovered by a retry if enabled |
+| `outage` | resets every request in a window | a block of `connection_error` slots |
+| `drop` | closes without a reply | `protocol_error` (empty response) |
+| `error` | replies `ERROR: simulated fault` | `protocol_error` (rejected) |
+| `garbage` / `nan` | replies non-numeric bytes / `nan` | `protocol_error` (non-numeric / non-finite) |
+| `spike` | multiplies the real reading | valid reading, flagged out of range or as an outlier |
+
+**Why a proxy rather than faulty emulators or mocks:**
+- **Real network path:** faults travel the real path (real timeouts, resets and corrupted bytes), so the transport, retry, sampler, analysis and verdict layers are all exercised end to end.
+- **No emulator change:** the existing emulators stay untouched (CON-1).
+- **Works against real hardware:** the same proxy can sit in front of a real meter.
+- **Verifiable:** the proxy counts every fault it injects, so tests can prove the framework classified each one correctly.
+
+**Configuration-driven:** `error_simulation` in `config.yaml` defines named, validated profiles (`flaky_network`, `corrupted_data`, `spikes`, `outage`, `slow_device`) and which ammeter gets which (`apply`, or `all`). Enable it in config, or per run: `python run_tests.py run -a entes --faults corrupted_data`. Faults are seeded, so a failing scenario can be replayed exactly. Each run records the profile, its settings and the injected counts in `metadata.error_simulation`, the report adds a `Faults` line, and the run is tagged `faults:<profile>`.
+
+**Proof (device-layer tests, visible in Allure under "Error simulation"):** for every profile, the number of `connection_error` slots equals the injected timeouts + resets + outages, the number of `protocol_error` slots equals the drops + errors + garbage + NaN replies, and out-of-range readings equal the injected spikes. Each profile also gets the expected verdict. A further test shows one retry absorbing most resets. These runs are tagged `error-simulation`, not `acceptance`, so they never enter the published measurement archive.
+
+**What it found:**
+- **B18 (a real robustness defect):** a garbled reply produced an error message containing non-ASCII replacement characters. Printing that error on a non-UTF-8 console would crash a caller, the same class of failure as B3. Device replies are now quoted with `ascii()` in every error message.
+- **A limitation of range checks:** for Greenlee (range 0.01–100 A), ×50 spikes on typical readings (≈ 0.2 A) stay *inside* the range, so the range check cannot catch them. They show up as outliers and a jump in CV instead. This is why the verdict combines several checks and the report always shows the robust statistics.
+
+Example (`run -a entes --faults corrupted_data -n 40 -f 20 --seed 3`):
+```text
+=== entes | 20261203T085126465Z_entes_cd4473ca | FAILED ===
+Collection  32/40 ok (80.0%), 0 connection / 8 protocol errors, 0 missed
+Faults      profile 'corrupted_data' injected: drop 3, error 4, nan 1 (32 requests untouched)
+  [FAIL] success_rate: 80.0% of 40 slots OK (min 95%); 0 connection, 8 protocol, 0 missed
+```
+
+---
+
+## 7. Test Strategy and Suite
+
+### 7.1 Two kinds of testing
 1. **Device testing:** the product. Acceptance runs of the ammeters (sample, analyze, verdict, archive).
 2. **Framework verification:** a pytest suite proving the framework itself is correct. A test system is only as trustworthy as its own tests.
 
-### 6.2 Layers and markers
+### 7.2 Layers and markers
 
 | Layer (marker) | What it exercises | Technique | Tests |
 |---|---|---|---|
-| `unit` | Pure logic: specs, plan resolution, sampler, statistics, verdict, archive, reports, emulator formulas | Fake clock, fake ammeter, temp directories | 121 |
-| `component` | Real sockets: protocol, Phase 1 regressions, unified API, real-clock timing | Emulators on OS-assigned ports (parallel-safe) | 28 |
+| `unit` | Pure logic: specs, plan resolution, sampler, clock, statistics, verdict, archive, reports, emulator formulas, fault profiles, CI hygiene | Fake clock, fake ammeter, temp directories | 139 |
+| `component` | Real sockets: protocol, Phase 1 regressions, unified API, real-clock timing, fault proxy | Emulators on OS-assigned ports (parallel-safe) | 42 |
 | `integration` | Framework end to end; `main.py` and `run_tests.py` as subprocesses | Isolated configs (port 0, temp archive) | 21 |
-| `device` | Archived acceptance runs per ammeter + cross-device summary | Allure attachments, archive trends | 4 |
-| **total** | | | **174** (≈ 17 s locally) |
+| `device` | Archived acceptance runs per ammeter + cross-device summary; error-simulation runs per fault profile | Allure attachments, archive trends, injected-vs-observed checks | 10 |
+| **total** | | | **212** (≈ 40 s locally) |
 
 | Suite | Purpose | Contents | Runtime | When |
 |---|---|---|---|---|
-| **Smoke** (`-m smoke`) | Is the build alive and wired? Broad and shallow. | Config loads; every device answers through the unified API; one run per device returns the full schema; `main.py` works (including on a cp1252 console); core statistics; archive round trip | 25 tests, ≈ 1 s | Every push and PR; gates everything else |
-| **Sanity** (`-m sanity`, combine with an area marker) | Does the changed area work correctly? Narrow and deep. | Plan conflicts, drift-free scheduling, failure recording, verdict rules, run-ID uniqueness, comparison, CLI run/list/show/compare, unreachable device | 18 tests | After a change to a specific area |
-| **Regression** (all) | Did anything that used to work break, on any platform? | Everything, including every Phase 1 fix and the statistical fidelity of each emulator | 174 tests | CI on every push (3 OS × 2 Python versions), nightly |
+| **Smoke** (`-m smoke`) | Is the build alive and wired? Broad and shallow. | Config loads; every device answers through the unified API; one run per device returns the full schema; `main.py` works (including on a cp1252 console); core statistics; archive round trip; transparent fault proxy | 26 tests, ≈ 1 s | Every push and PR; gates everything else |
+| **Sanity** (`-m sanity`, combine with an area marker) | Does the changed area work correctly? Narrow and deep. | Plan conflicts, drift-free scheduling, failure recording, verdict rules, run-ID uniqueness, comparison, CLI run/list/show/compare, unreachable device, every fault type and profile | 29 tests | After a change to a specific area |
+| **Regression** (all) | Did anything that used to work break, on any platform? | Everything, including every Phase 1 fix and the statistical fidelity of each emulator | 212 tests | CI on every push (3 OS × 2 Python versions), nightly |
 
-### 6.3 Determinism and flakiness policy
+### 7.3 Determinism and flakiness policy
 - **Seeds:** used for value assertions (B7 made this possible).
 - **Statistical checks:** large *n* and a 99.9 % confidence interval, instead of exact values.
 - **Fake clock:** used for scheduling logic. Real-clock timing tests use limits that environment variables can loosen for shared CI runners (`TIMING_MAX_FREQ_ERROR`, `TIMING_MAX_JITTER_P95_MS`).
@@ -401,7 +451,7 @@ flowchart LR
 - **Archive isolation:** only device runs may write to the CI archive; every other test uses a temporary one (D24).
 - **Diagnosable CI:** on GitHub Actions each failure is emitted as an annotation with file, line and message (D25).
 
-### 6.4 Coverage by requirement
+### 7.4 Coverage by requirement
 | Requirement | Main tests |
 |---|---|
 | PRE-2 | `test_cli.py::test_main_returns_a_reading_from_every_ammeter`, `test_protocol.py` |
@@ -416,9 +466,9 @@ flowchart LR
 
 ---
 
-## 7. What the System Produces: Output Examples
+## 8. What the System Produces: Output Examples
 
-### 7.1 `main.py`: one reading per ammeter (Phase 1)
+### 8.1 `main.py`: one reading per ammeter (Phase 1)
 `python main.py -n 5 --seed 2026 -v`: the verbose log shows each formula's random inputs. Timestamps are trimmed below.
 ```text
 DEBUG [greenlee] Ohm's law: V=2.0721 V, R=50.3013 Ohm -> I=V/R=0.041193 A
@@ -436,7 +486,7 @@ How to read each device:
 - **ENTES:** the largest values (5–200 A), concentrated mid-range because two random inputs multiply.
 - **CIRCUTOR:** the smallest values (≈ 0.007–0.08), with the spread driven mainly by the single random `dt`.
 
-### 7.2 `run_tests.py run`: a test session (Phase 2)
+### 8.2 `run_tests.py run`: a test session (Phase 2)
 From `sample_results/console_output.txt` (`--seed 2026`):
 ```text
 === entes | 20261203T074650315Z_entes_b36b4a2f | PASSED ===
@@ -458,7 +508,7 @@ circutor   passed    20/20    0.0292024    0.026739     0.0170618    0.00698549 
 ```
 The table shows the analysis at work: Greenlee's mean is more than twice its median and its CV is about 219 %, which is the skew predicted in §1.3. ENTES's mean of 68.3 A is close to its theoretical 68.75 A.
 
-### 7.3 The archive
+### 8.3 The archive
 ```text
 sample_results/runs/20261203T074650315Z_entes_b36b4a2f/samples.csv
 index,scheduled_s,started_s,latency_ms,value,status,error
@@ -467,7 +517,7 @@ index,scheduled_s,started_s,latency_ms,value,status,error
 ```
 `summary.json` → `"status": "passed"`, `checks[]`, and `summary.statistics` / `timing` / `consistency` / `range` (§5.2). `metadata.json` → `run_id, ammeter, framework_version, started_at_utc, finished_at_utc, elapsed_s, spec, plan, acceptance, emulated, seed, tags, environment {os, os_release, machine, python, git_commit}, config_hash, config`.
 
-### 7.4 Comparison
+### 8.4 Comparison
 `sample_results/compare_output.txt`: two ENTES runs, the first as baseline:
 ```text
 Run ID                                    Status    Mean         dMean     Std          dStd      CV       Success   Hz
@@ -475,7 +525,7 @@ Run ID                                    Status    Mean         dMean     Std  
 20261203T074654366Z_entes_f217ac90        passed    65.1586      -4.6%     38.1449      -17.4%    58.5%    100.0%    9.999
 ```
 
-### 7.5 Error handling
+### 8.5 Error handling
 ```text
 run_tests: Inconsistent sampling: 100 measurements != 1.0 s x 10.0 Hz (= 10). Provide only two of the three, or make them agree.   (exit 2)
 run_tests: Unknown ammeter(s): fluke (configured: greenlee, entes, circutor)                                                         (exit 2)
@@ -485,7 +535,7 @@ EntesAmmeter: Cannot listen on 127.0.0.1:5001 - [WinError 10048] ...            
 
 ---
 
-## 8. Requirement Coverage Status
+## 9. Requirement Coverage Status
 
 | Req | Item | Status | Where |
 |---|---|---|---|
@@ -501,8 +551,8 @@ EntesAmmeter: Cannot listen on 127.0.0.1:5001 - [WinError 10048] ...            
 | ANA-B2 | Performance consistency (bonus) | ✅ | §5.4 consistency + timing metrics |
 | RES-1..3 | Run ID, metadata, retrieval and comparison | ✅ | §5.6, §5.7 |
 | ACC-1..4 | Accuracy assessment (bonus) | 🔜 | Phase 3: precision ranking, bias vs. model, reference injection |
-| EVA-1..5 | Quality, flexibility, error handling, reporting, extensibility | ✅ | §2, §5, §6 |
-| BON-1 | Error simulation | 🔜 | Phase 3 |
+| EVA-1..5 | Quality, flexibility, error handling, reporting, extensibility | ✅ | §2, §5, §6, §7 |
+| BON-1 | Error simulation | ✅ | §6.1 |
 | BON-2 | Advanced visualization | 🟡 | Allure report and trend tables; plots in Phase 3 |
 | BON-3 | Configuration-driven testing | ✅ | `config.yaml` drives devices, plan, acceptance, archive; CLI overrides |
 | DEL-1 | Python implementation | ✅ | |
@@ -513,7 +563,7 @@ EntesAmmeter: Cannot listen on 127.0.0.1:5001 - [WinError 10048] ...            
 
 ---
 
-## 9. Known Limitations and Next Steps
+## 10. Known Limitations and Next Steps
 
 **Known limitations (by design, documented):**
 - **Single-threaded emulator:** it serves one client at a time; an idle client delays others by up to `connection_timeout_seconds`.
