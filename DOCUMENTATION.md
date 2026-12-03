@@ -6,7 +6,7 @@ This document records what was built, what was fixed, and **why**: the conceptua
 |---|---|---|
 | 1 | Make the system work (PRE-2), minimize dependencies (PRE-3), harden the emulator infrastructure | ✅ Done (tag `phase-1`) |
 | 2 | Problem statement 1–4: unified API and reporting, sampling, analysis, result management; test suite; CI with Allure and a GitHub archive | ✅ Done |
-| 3 | Bonus challenges: error simulation ✅, configuration-driven scenarios ✅, visualization, accuracy assessment | 🟡 In progress |
+| 3 | Bonus challenges: error simulation ✅, configuration-driven scenarios ✅, visualization ✅, accuracy assessment | 🟡 In progress |
 
 **Conventions.** Requirement IDs refer to `Exam/ammeter-test-specification.md`:
 - `PRE-1..3`: Before You Start.
@@ -182,6 +182,7 @@ flowchart TB
 | D27 | **CI hygiene gate: no action may run on a deprecated Node.js runtime** | Fix warnings when noticed | GitHub only warns about deprecated runtimes (`upload-artifact@v5` still ran on node20). A smoke-gate script reads each action's `action.yml` and fails CI, so runs stay warning-free. |
 | D28 | **Error simulation as a fault-injecting TCP proxy** with named, seeded profiles that count what they inject | Faulty emulator subclasses; mocking the client | Faults travel the real network path through every layer, the emulators stay untouched (CON-1), the proxy works in front of real hardware, and injected counts make the framework's handling provable. |
 | D29 | **Test scenarios as config, with expected verdicts** | Test cases in code; CLI recipes in docs | A reviewer reads the test definitions without reading code; adding a test is a config change; `expect` makes negative tests first-class; device tests and the published acceptance run are generated from the same definitions. |
+| D30 | **Charts as small multiples with entity colors from a validated palette; matplotlib as an optional extra** | seaborn/plotly; charts always on; dual-axis panels | One mature library, already the standard; static PNGs work in Allure, the archive and Pages; optional, so the core stays one dependency (CON-2). Validated colors and the no-dual-axis rule keep the charts honest and readable. |
 
 ---
 
@@ -238,7 +239,7 @@ Each row was reproduced before the fix and is now covered by an automated regres
 | scipy | ✓ | No | Removed | Heavy; formal hypothesis tests are not needed for Phase 2. |
 | pandas | ✓ | No | Removed | `csv` / `json` cover the archive. |
 | seaborn | ✓ | No | Removed | Styling layer that pulls in pandas. |
-| matplotlib | ✓ | No | Removed for now | Returns as an **optional** dependency with the visualization bonus. |
+| matplotlib | ✓ | No | **Optional extra** (`requirements-viz.txt`) | Charts (§6.3). The framework runs without it. |
 | pytest, pytest-timeout, allure-pytest | – | – | **Development only** (`requirements-dev.txt`) | Test runner, hang protection, Allure results. |
 
 **Result: runtime 6 packages → 1** (CON-2).
@@ -248,6 +249,7 @@ Each row was reproduced before the fix and is now covered by an automated regres
 | Library | Version | Scope |
 |---|---|---|
 | PyYAML | 6.0.4 | runtime |
+| matplotlib | 3.11.2 (+ numpy, pillow, contourpy, cycler, fonttools, kiwisolver, pyparsing, python-dateutil as dependencies) | optional extra (`requirements-viz.txt`) |
 | pytest | 8.4.2 | development |
 | pytest-timeout | 2.4.0 | development |
 | allure-pytest | 2.16.2 (+ allure-python-commons, attrs, pluggy, iniconfig, packaging, colorama, Pygments as dependencies) | development |
@@ -457,6 +459,28 @@ Faults      profile 'corrupted_data' injected: drop 3, error 4, nan 1 (32 reques
 
 **Why `expect`:** a test framework must also prove that it *detects* bad devices. Without negative tests, a framework that passed everything would look perfect. `resilience_network` also showed the framework's honesty: the proxy injected 3 resets, one retry absorbed all of them, and the run reports 30/30 OK while the `Faults` line shows what happened underneath.
 
+### 6.3 Visualization (ANA-B1, BON-2)
+**What:** three charts (`src/reporting/plots.py`), all built as small multiples, never two y-scales on one axis.
+
+| Chart | Panels | Where it appears |
+|---|---|---|
+| **Run overview** | readings over time (mean, ±3σ control limits, out-of-range readings ✕, failed or missed slots ▼; the line breaks at gaps instead of interpolating) · distribution (log-spaced bins when readings span decades, mean and median marked) · collection timing (request latency, start jitter) | written to `runs/<id>/plots/run_overview.png` with every archived run; attached to each Allure acceptance run; linked from the landing page |
+| **Device comparison** | readings ÷ each device's own median (log scale, because the devices differ ~2,000× in magnitude) · spread (CV %) | Allure cross-device summary; `run_tests.py plot RUN_ID RUN_ID ...` |
+| **Measurement trend** | run mean ± 1 std across archived runs (failed runs ✕) · CV per run | each Allure acceptance run (vs. the published archive); one per device on the landing page; `run_tests.py plot --trend NAME` |
+
+**Design rules and why:**
+- **Color follows the device, never its position:** greenlee, entes and circutor always take categorical slots 1–3. Those are the slots validated for all-pairs use. The palette was **checked with a validator, not by eye**: lightness band, chroma, colorblind separation (worst pair ΔE 12.6 ≥ 8) and normal-vision separation (≥ 15) all pass. Two hues fall below 3:1 contrast on white, so device names are always printed as axis labels, and every chart has a table view (`samples.csv`, `summary.json`).
+- **Status colors are reserved:** used only for out-of-range readings and failed slots, always with a distinct marker shape and a legend label. Status-serious orange was dropped because it sat too close to ENTES's series orange.
+- **No dual axes:** quantities with different units go in separate panels. Timing uses neutral inks told apart by line style, so blue never means both "greenlee" and "latency".
+- **Readable numbers:** plain tick labels on log axes (0.1, 1, 10), integer counts, direct labels above the bars rather than on them.
+- **Checked by looking:** every chart type was rendered and inspected for collisions. That review produced four fixes: labels overlapping bars, scientific tick labels, a line drawn through failed slots, and colliding range labels.
+
+**Optional and safe:**
+- **Optional dependency:** matplotlib is an optional extra (`requirements-viz.txt`). Without it the framework logs one warning and runs normally.
+- **Never loses data:** a chart error is logged and never loses a measured run.
+- **CI-friendly:** headless `Agg` backend; the font is resolved once from what's installed, so Linux runners print no font warnings.
+- **Fast:** about 0.6 s one-time import, then about 0.3 s per run chart. The pipeline tests leave charts off to stay fast; charts have their own tests.
+
 ---
 
 ## 7. Test Strategy and Suite
@@ -469,17 +493,17 @@ Faults      profile 'corrupted_data' injected: drop 3, error 4, nan 1 (32 reques
 
 | Layer (marker) | What it exercises | Technique | Tests |
 |---|---|---|---|
-| `unit` | Pure logic: specs, plan resolution, sampler, clock, statistics, verdict, archive, reports, emulator formulas, fault profiles, scenarios, CI hygiene | Fake clock, fake ammeter, temp directories | 152 |
+| `unit` | Pure logic: specs, plan resolution, sampler, clock, statistics, verdict, archive, reports, emulator formulas, fault profiles, scenarios, charts, CI hygiene | Fake clock, fake ammeter, temp directories | 162 |
 | `component` | Real sockets: protocol, Phase 1 regressions, unified API, real-clock timing, fault proxy | Emulators on OS-assigned ports (parallel-safe) | 42 |
-| `integration` | Framework end to end; `main.py` and `run_tests.py` as subprocesses | Isolated configs (port 0, temp archive) | 25 |
+| `integration` | Framework end to end; `main.py` and `run_tests.py` as subprocesses | Isolated configs (port 0, temp archive) | 27 |
 | `device` | Archived acceptance runs per ammeter + cross-device summary; error-simulation runs per fault profile; one test per config scenario | Allure attachments, archive trends, injected-vs-observed checks | 16 |
-| **total** | | | **235** (≈ 50 s locally; the matrix jobs skip `device`) |
+| **total** | | | **247** (≈ 55 s locally; the matrix jobs skip `device`) |
 
 | Suite | Purpose | Contents | Runtime | When |
 |---|---|---|---|---|
-| **Smoke** (`-m smoke`) | Is the build alive and wired? Broad and shallow. | Config loads; every device answers through the unified API; one run per device returns the full schema; `main.py` works (including on a cp1252 console); core statistics; archive round trip; transparent fault proxy, valid scenarios | 27 tests, ≈ 1 s | Every push and PR; gates everything else |
-| **Sanity** (`-m sanity`, combine with an area marker) | Does the changed area work correctly? Narrow and deep. | Plan conflicts, drift-free scheduling, failure recording, verdict rules, run-ID uniqueness, comparison, CLI run/list/show/compare, unreachable device, every fault type and profile, negative scenarios | 31 tests | After a change to a specific area |
-| **Regression** (all) | Did anything that used to work break, on any platform? | Everything, including every Phase 1 fix and the statistical fidelity of each emulator | 235 tests | CI on every push (3 OS × 2 Python versions), nightly |
+| **Smoke** (`-m smoke`) | Is the build alive and wired? Broad and shallow. | Config loads; every device answers through the unified API; one run per device returns the full schema; `main.py` works (including on a cp1252 console); core statistics; archive round trip; transparent fault proxy, valid scenarios, run chart renders | 28 tests, ≈ 1 s | Every push and PR; gates everything else |
+| **Sanity** (`-m sanity`, combine with an area marker) | Does the changed area work correctly? Narrow and deep. | Plan conflicts, drift-free scheduling, failure recording, verdict rules, run-ID uniqueness, comparison, CLI run/list/show/compare, unreachable device, every fault type and profile, negative scenarios, chart markers | 32 tests | After a change to a specific area |
+| **Regression** (all) | Did anything that used to work break, on any platform? | Everything, including every Phase 1 fix and the statistical fidelity of each emulator | 247 tests | CI on every push (3 OS × 2 Python versions), nightly |
 
 ### 7.3 Determinism and flakiness policy
 - **Seeds:** used for value assertions (B7 made this possible).
@@ -586,13 +610,13 @@ EntesAmmeter: Cannot listen on 127.0.0.1:5001 - [WinError 10048] ...            
 | SAM-1..3 | Count / duration / frequency | ✅ | §5.3 |
 | SAM-4 | Precise timing and data collection | ✅ | §5.3 |
 | ANA-1..4 | Mean, median, std, min/max | ✅ | §5.4 |
-| ANA-B1 | Visualization (bonus) | 🔜 | Phase 3 (matplotlib optional extra) |
+| ANA-B1 | Visualization (bonus) | ✅ | §6.3 |
 | ANA-B2 | Performance consistency (bonus) | ✅ | §5.4 consistency + timing metrics |
 | RES-1..3 | Run ID, metadata, retrieval and comparison | ✅ | §5.6, §5.7 |
 | ACC-1..4 | Accuracy assessment (bonus) | 🔜 | Phase 3: precision ranking, bias vs. model, reference injection |
 | EVA-1..5 | Quality, flexibility, error handling, reporting, extensibility | ✅ | §2, §5, §6, §7 |
 | BON-1 | Error simulation | ✅ | §6.1 |
-| BON-2 | Advanced visualization | 🟡 | Allure report and trend tables; plots in Phase 3 |
+| BON-2 | Advanced visualization | ✅ | §6.3: control charts, log-scale distributions, scale-free device comparison, archive trends; in Allure, the archive and Pages |
 | BON-3 | Configuration-driven testing | ✅ | §6.2: config drives devices, plan, acceptance, faults, archive and named test scenarios with expected verdicts |
 | DEL-1 | Python implementation | ✅ | |
 | DEL-2 | README with usage | ✅ | |
@@ -617,4 +641,3 @@ EntesAmmeter: Cannot listen on 127.0.0.1:5001 - [WinError 10048] ...            
   - bias against each device's theoretical model;
   - a reference-injection mode where every device "measures" a known current, giving real relative accuracy, Bland–Altman agreement and a reliability score.
 - **Error simulation (BON-1):** a fault injector (timeouts, drops, garbage replies, spikes, outages) to demonstrate the error-handling paths end to end.
-- **Visualization (ANA-B1/BON-2):** time series with control limits, histograms, normalized box plots and trend charts as an optional matplotlib extra, attached to Allure.

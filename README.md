@@ -11,13 +11,14 @@ A testing framework for current measurement with three ammeter types (Greenlee, 
 ## Requirements
 
 - Python 3.11 or newer (developed on 3.12.4; CI tests 3.11 and 3.13 on Windows, Linux and macOS)
-- Runtime: **PyYAML only**. Everything else is the standard library.
+- Runtime: **PyYAML only**. Everything else is the standard library. Charts optionally use matplotlib.
 
 ### Libraries installed
 
 | Library | Version | Scope | Why |
 |---|---|---|---|
 | PyYAML | 6.0.4 | runtime (`requirements.txt`) | Reads `config/config.yaml`. The standard library has no YAML parser. |
+| matplotlib | 3.11.2 | optional (`requirements-viz.txt`) | Charts. The framework runs without it. |
 | pytest | 8.4.2 | development (`requirements-dev.txt`) | Test runner, fixtures, smoke/sanity/regression markers |
 | pytest-timeout | 2.4.0 | development | A hung socket test fails instead of blocking CI |
 | allure-pytest | 2.16.2 | development | Allure results; the report itself is generated in CI |
@@ -29,6 +30,7 @@ python -m venv .venv
 # Windows:      .venv\Scripts\activate
 # Linux/macOS:  source .venv/bin/activate
 pip install -r requirements.txt          # framework
+pip install -r requirements-viz.txt      # + charts (optional)
 pip install -r requirements-dev.txt      # + tests
 ```
 
@@ -47,6 +49,8 @@ python run_tests.py run -d 10 -f 5 --seed 7      # 10 s at 5 Hz, reproducible re
 python run_tests.py run --json                   # machine-readable output
 python run_tests.py run -a entes --faults corrupted_data   # error simulation (profiles in config)
 python run_tests.py scenarios                    # test scenarios defined in config
+python run_tests.py plot RUN_ID RUN_ID ...       # run charts + device comparison
+python run_tests.py plot --trend all             # measurement trend per device
 python run_tests.py run --scenario resilience_outage   # run one (negative tests expect 'failed')
 python run_tests.py list [-a entes] [--status failed]
 python run_tests.py show RUN_ID [--samples]
@@ -83,7 +87,7 @@ with AmmeterTestFramework() as framework:
 ```sh
 pytest -m smoke                 # < 2 s: is the build alive?
 pytest -m "sanity and unit"     # targeted checks of one area
-pytest                          # full regression (about 50 s)
+pytest                          # full regression (about 55 s)
 pytest --alluredir=allure-results   # with Allure results
 ```
 Layers: `unit` (pure logic, fake clock), `component` (real sockets, OS-assigned ports), `integration` (framework and CLIs as subprocesses), `device` (archived acceptance runs per ammeter).
@@ -106,6 +110,7 @@ src/
   analysis/                  statistics, timing quality, consistency, acceptance verdict
   storage/                   run archive (run ID, metadata, index, compare, merge)
   reporting/console.py       run report, summary table, list, comparison
+  reporting/plots.py         charts: run overview, device comparison, trend (optional matplotlib)
   testing/test_framework.py  AmmeterTestFramework (the unified testing interface)
   testing/scenarios.py       configuration-driven test scenarios
 tests/                       unit / component / integration / device + fixtures
