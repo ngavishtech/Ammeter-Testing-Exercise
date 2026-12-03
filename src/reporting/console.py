@@ -37,6 +37,11 @@ def format_run(run: RunResult, archive_path: Optional[str] = None) -> str:
         f"Consistency drift {pct(c['drift_pct_of_mean'])} | half-to-half {pct(c['half_change_pct'])} | "
         f"out of control {'-' if c['out_of_control'] is None else c['out_of_control']}",
     ]
+    faults = run.metadata.get("error_simulation")
+    if faults:
+        injected = ", ".join(f"{k} {v}" for k, v in faults["injected"].items() if k != "none") or "none"
+        lines.append(f"Faults      profile '{faults['profile']}' injected: {injected} "
+                     f"({faults['injected'].get('none', 0)} requests untouched)")
     for check in run.checks:
         lines.append(f"  [{'PASS' if check.passed else 'FAIL'}] {check.name}: {check.detail}")
     if archive_path:

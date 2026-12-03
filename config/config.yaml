@@ -64,3 +64,31 @@ analysis:
 result_management:
   results_dir: results              # local archive (git-ignored); env AMMETER_RESULTS_DIR overrides
   tags: []                          # free labels stored with every run, e.g. [nightly, lab-bench-2]
+
+# Error simulation (BON-1): a fault-injecting proxy is placed between the framework and a device.
+# Enable here, or per run with:  python run_tests.py run -a entes --faults corrupted_data
+error_simulation:
+  enabled: false
+  seed: 7                           # reproducible fault sequence
+  apply: {}                         # ammeter (or "all") -> profile name, e.g. {entes: flaky_network}
+  profiles:
+    flaky_network:                  # transient network trouble -> connection errors, retried
+      timeout_rate: 0.05
+      reset_rate: 0.05
+      delay_ms: 5
+      delay_jitter_ms: 5
+      hold_s: 3
+    corrupted_data:                 # device answers, but not with a valid reading -> protocol errors
+      drop_rate: 0.04
+      error_rate: 0.03
+      garbage_rate: 0.03
+      nan_rate: 0.03
+    spikes:                         # EMI-like glitches -> out-of-range readings and outliers
+      spike_rate: 0.1
+      spike_factor: 50
+    outage:                         # device unreachable for a window of requests
+      outage_after: 5
+      outage_length: 5
+    slow_device:                    # latency close to the sampling interval -> jitter, missed slots
+      delay_ms: 80
+      delay_jitter_ms: 40

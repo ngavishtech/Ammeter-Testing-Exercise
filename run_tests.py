@@ -4,6 +4,7 @@
     python run_tests.py run -a entes -n 50 -f 25     # one ammeter, 50 readings at 25 Hz
     python run_tests.py run -d 10 -f 5 --seed 7      # 10 s at 5 Hz, reproducible readings
     python run_tests.py run --json                   # machine-readable results on stdout
+    python run_tests.py run -a entes --faults corrupted_data   # error simulation
     python run_tests.py list [-a entes] [--status failed] [--limit 20]
     python run_tests.py show RUN_ID [--samples]
     python run_tests.py compare RUN_ID RUN_ID [...]  # first run is the baseline
@@ -41,6 +42,10 @@ def build_overrides(args: argparse.Namespace) -> dict:
             "sampling_frequency_hz": args.frequency}
     if args.seed is not None:
         overrides["emulators"] = {"seed": args.seed}
+    if args.faults:
+        # Apply one fault profile to the selected ammeters (all when none selected).
+        targets = args.ammeter or ["all"]
+        overrides["error_simulation"] = {"enabled": True, "apply": {name: args.faults for name in targets}}
     return overrides
 
 
@@ -111,6 +116,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     run.add_argument("-f", "--frequency", type=float, help="sampling frequency in Hz")
     run.add_argument("--seed", type=int, help="seed for reproducible emulator readings")
     run.add_argument("--tag", action="append", help="label stored with the run (repeatable)")
+    run.add_argument("--faults", metavar="PROFILE", help="inject a fault profile from config "
+                     "(error_simulation.profiles) into the selected ammeters")
     run.add_argument("--no-save", action="store_true", help="do not archive the runs")
     run.add_argument("--json", action="store_true", help="print results as JSON")
     run.add_argument("--samples", action="store_true", help="include samples in --json output")

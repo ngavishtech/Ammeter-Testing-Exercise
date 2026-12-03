@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import os
+from collections import Counter
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional
 
@@ -21,6 +22,7 @@ from src.analysis.acceptance import evaluate, summarize
 from src.core.models import RunResult
 from src.devices.ammeter import Ammeter, build_ammeters
 from src.devices.registry import load_ammeter_specs, select_ammeters
+from src.emulation.faults import FaultProfile, FaultProxy, start_fault_proxies
 from src.emulation.manager import EmulatorManager
 from src.sampling.clock import Clock
 from src.sampling.plan import SamplingPlan
@@ -54,6 +56,23 @@ class AmmeterTestFramework:
         self._manager: Optional[EmulatorManager] = None
         self._ammeters: Optional[Dict[str, Ammeter]] = None
 
+        # Error simulation (BON-1): validated up front, proxies started with the devices.
+        sim = self.config.get("error_simulation") or {}
+        self.error_simulation = bool(sim.get("enabled", False))
+        self.fault_seed = sim.get("seed")
+        self.fault_profiles: Dict[str, FaultProfile] = {
+            name: FaultProfile.from_config(raw, name) for name, raw in (sim.get("profiles") or {}).items()}
+        apply = dict(sim.get("apply") or {}) if self.error_simulation else {}
+        if "all" in apply:                                   # "all" = every configured ammeter
+            apply = {**{name: apply["all"] for name in self.specs}, **{k: v for k, v in apply.items() if k != "all"}}
+        self.fault_assignments: Dict[str, str] = apply
+        for ammeter, profile in self.fault_assignments.items():
+            select_ammeters(self.specs, [ammeter])
+            if profile not in self.fault_profiles:
+                raise ConfigError(f"error_simulation.apply: unknown fault profile '{profile}' for '{ammeter}' "
+                                  f"(defined: {', '.join(self.fault_profiles) or 'none'})")
+        self._proxies: Dict[str, FaultProxy] = {}
+
     # ------------------------------------------------------------------ lifecycle
     def start(self) -> "AmmeterTestFramework":
         """Start the emulators (if ``emulators.autostart``) and build the device clients."""
@@ -61,10 +80,17 @@ class AmmeterTestFramework:
             if self.autostart:
                 self._manager = EmulatorManager.from_config(self.specs, self.emulator_cfg)
                 self.specs = self._manager.start()
+            if self.fault_assignments:
+                self._proxies = start_fault_proxies(self.specs, self.fault_assignments,
+                                                    self.fault_profiles, self.fault_seed)
+                self.specs = {**self.specs, **{name: proxy.spec for name, proxy in self._proxies.items()}}
             self._ammeters = build_ammeters(self.specs, self.config.get("client"))
         return self
 
     def close(self) -> None:
+        for proxy in self._proxies.values():
+            proxy.stop()
+        self._proxies = {}
         if self._manager is not None:
             self._manager.stop()
             self._manager = None
@@ -94,7 +120,18 @@ class AmmeterTestFramework:
         run_id = self.store.new_run_id(ammeter_type)
         log.info("Run %s: %d readings at %g Hz", run_id, plan.measurements_count, plan.sampling_frequency_hz)
 
+        proxy = self._proxies.get(ammeter_type)
+        injected_before = Counter(proxy.injected) if proxy else Counter()
         sampling = self.sampler.run(self._ammeters[ammeter_type], plan)
+        fault_info = None
+        if proxy:
+            injected = Counter(proxy.injected)
+            injected.subtract(injected_before)
+            fault_info = {"profile": self.fault_assignments[ammeter_type],
+                          "settings": proxy.profile.to_dict(),
+                          "upstream_port": proxy.upstream.port,
+                          "injected": {k: v for k, v in sorted(injected.items()) if v}}
+            tags = list(tags or []) + [f"faults:{self.fault_assignments[ammeter_type]}"]
         summary = summarize(spec, sampling, self.control_sigma)
         status, checks = evaluate(summary, sampling.aborted, self.acceptance)
         metadata = {
@@ -110,6 +147,7 @@ class AmmeterTestFramework:
             "emulated": self.autostart,
             "seed": self.emulator_cfg.get("seed"),
             "tags": sorted(set(self.tags) | set(tags or [])),
+            "error_simulation": fault_info,
             "environment": environment(),
             "config_hash": config_hash(self.config),
             "config": self.config,
