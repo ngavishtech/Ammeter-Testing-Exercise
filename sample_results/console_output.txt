@@ -1,0 +1,41 @@
+=== greenlee | 20261203T074648338Z_greenlee_d9290046 | PASSED ===
+Plan        20 readings @ 10 Hz (2 s), overrun policy: skip
+Collection  20/20 ok (100.0%), 0 connection / 0 protocol errors, 0 missed
+Timing      achieved 9.999 Hz | jitter p95 0.664 ms | latency mean 1.15 ms
+Statistics  mean 0.242502 | median 0.102011 | std 0.530858 | min 0.0244402 | max 2.40984 [A]
+Precision   CV 218.9% | 95% CI [-0.00594392, 0.490948] | p05 0.0403557 | p95 0.811964 | IQR 0.0567806 | outliers 2
+Consistency drift 283.7% | half-to-half 389.5% | out of control 1
+  [PASS] success_rate: 100.0% of 20 slots OK (min 95%); 0 connection, 0 protocol, 0 missed
+  [PASS] min_valid_samples: 20 valid readings (min 2)
+  [PASS] values_in_expected_range: 0 reading(s) outside [0.01, 100.0]
+Archived    sample_results/runs/20261203T074648338Z_greenlee_d9290046
+
+=== entes | 20261203T074650315Z_entes_b36b4a2f | PASSED ===
+Plan        20 readings @ 10 Hz (2 s), overrun policy: skip
+Collection  20/20 ok (100.0%), 0 connection / 0 protocol errors, 0 missed
+Timing      achieved 9.9988 Hz | jitter p95 0.594 ms | latency mean 1.12 ms
+Statistics  mean 68.3279 | median 55.8711 | std 46.1913 | min 11.0382 | max 168.352 [A]
+Precision   CV 67.6% | 95% CI [46.71, 89.9459] | p05 18.5004 | p95 160.45 | IQR 49.2444 | outliers 1
+Consistency drift 85.0% | half-to-half 38.7% | out of control 0
+  [PASS] success_rate: 100.0% of 20 slots OK (min 95%); 0 connection, 0 protocol, 0 missed
+  [PASS] min_valid_samples: 20 valid readings (min 2)
+  [PASS] values_in_expected_range: 0 reading(s) outside [5.0, 200.0]
+Archived    sample_results/runs/20261203T074650315Z_entes_b36b4a2f
+
+=== circutor | 20261203T074652246Z_circutor_ce4ecb4b | PASSED ===
+Plan        20 readings @ 10 Hz (2 s), overrun policy: skip
+Collection  20/20 ok (100.0%), 0 connection / 0 protocol errors, 0 missed
+Timing      achieved 9.9985 Hz | jitter p95 0.699 ms | latency mean 1.32 ms
+Statistics  mean 0.0292024 | median 0.026739 | std 0.0170618 | min 0.00698549 | max 0.0674118 [A]
+Precision   CV 58.4% | 95% CI [0.0212173, 0.0371875] | p05 0.00739312 | p95 0.0670321 | IQR 0.0199561 | outliers 1
+Consistency drift -32.8% | half-to-half -34.9% | out of control 0
+  [PASS] success_rate: 100.0% of 20 slots OK (min 95%); 0 connection, 0 protocol, 0 missed
+  [PASS] min_valid_samples: 20 valid readings (min 2)
+  [PASS] values_in_expected_range: 0 reading(s) outside [0.001, 0.1]
+Archived    sample_results/runs/20261203T074652246Z_circutor_ce4ecb4b
+
+Ammeter    Status    OK       Mean         Median       Std          Min          Max          CV       Hz       Jit p95 
+-------------------------------------------------------------------------------------------------------------------------
+greenlee   passed    20/20    0.242502     0.102011     0.530858     0.0244402    2.40984      218.9%   9.999    0.664   
+entes      passed    20/20    68.3279      55.8711      46.1913      11.0382      168.352      67.6%    9.999    0.594   
+circutor   passed    20/20    0.0292024    0.026739     0.0170618    0.00698549   0.0674118    58.4%    9.999    0.699   
