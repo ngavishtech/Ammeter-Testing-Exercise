@@ -1,3 +1,0 @@
-WARNING  src.sampling.sampler:sampler.py:88 entes slot 3: 127.0.0.1:48901 - timed out
-WARNING  src.sampling.sampler:sampler.py:88 entes slot 13: 127.0.0.1:48901 - [Errno 104] Connection reset by peer
-WARNING  src.sampling.sampler:sampler.py:88 entes slot 25: 127.0.0.1:48901 - [Errno 107] Transport endpoint is not connected

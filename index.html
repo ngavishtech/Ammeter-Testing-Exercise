@@ -18,6 +18,7 @@
   .passed { color: var(--ok); } .failed, .aborted { color: var(--bad); } .degraded { color: var(--warn); }
   .muted { color: var(--muted); }
   .scroll { overflow-x: auto; }
+  img.chart { display: block; max-width: 100%; height: auto; margin: 8px 0 12px; border: 1px solid rgba(127,127,127,.25); }
 </style>
 </head>
 <body>
@@ -38,7 +39,7 @@
 const fmt = v => (v === null || v === undefined) ? "-" : Number(v).toPrecision(6).replace(/\.?0+$/, "");
 const pct = v => (v === null || v === undefined) ? "-" : Number(v).toFixed(1) + "%";
 const cell = (v, cls = "num") => `<td class="${cls}">${v}</td>`;
-const files = id => `<a href="data/runs/${id}/summary.json">summary</a> · <a href="data/runs/${id}/samples.csv">samples</a> · <a href="data/runs/${id}/metadata.json">metadata</a>`;
+const files = id => `<a href="data/runs/${id}/plots/run_overview.png">chart</a> · <a href="data/runs/${id}/summary.json">summary</a> · <a href="data/runs/${id}/samples.csv">samples</a> · <a href="data/runs/${id}/metadata.json">metadata</a>`;
 
 fetch("data/index.jsonl").then(r => r.ok ? r.text() : Promise.reject(r.status)).then(text => {
   const runs = text.split("\n").filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } })
@@ -59,7 +60,7 @@ fetch("data/index.jsonl").then(r => r.ok ? r.text() : Promise.reject(r.status)).
     const rows = list.slice(-20).reverse().map(r =>
       `<tr><td>${r.run_id}</td><td class="${r.status}">${r.status}</td>` + cell(fmt(r.mean)) + cell(fmt(r.std)) +
       cell(pct(r.cv_pct)) + cell(pct(r.success_rate === null ? null : r.success_rate * 100)) + `<td>${r.ci_run || "-"}</td></tr>`);
-    return `<h3>${name}</h3><table><tr><th>Run ID</th><th>Status</th><th>Mean</th><th>Std</th><th>CV</th><th>Success</th><th>CI run</th></tr>${rows.join("")}</table>`;
+    return `<h3>${name}</h3><img class="chart" src="plots/trend_${name}.png" alt="${name}: run mean and spread over the last archived runs (values in the table below)" loading="lazy"><table><tr><th>Run ID</th><th>Status</th><th>Mean</th><th>Std</th><th>CV</th><th>Success</th><th>CI run</th></tr>${rows.join("")}</table>`;
   }).join("");
 }).catch(() => {
   document.querySelector("#latest").innerHTML = "<tr><td class='muted'>No archive published yet.</td></tr>";
