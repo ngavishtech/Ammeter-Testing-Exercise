@@ -11,6 +11,7 @@ NotImplementedErrorMsg = "Subclasses must implement this property."
 DEFAULT_HOST = "127.0.0.1"          # explicit IPv4 loopback: no name resolution, no IPv6 surprises
 RECV_BUFFER_SIZE = 1024
 MAX_COMMAND_SIZE = 4096             # guard against a client streaming garbage forever
+MAX_DRAIN_SIZE = 65536              # max unread bytes discarded on close (see _close_gracefully)
 ACCEPT_POLL_SECONDS = 0.5           # how often the accept loop checks the stop flag
 ERROR_RESPONSE = b"ERROR: unknown command"
 
@@ -111,15 +112,35 @@ class AmmeterEmulatorBase(ABC):
                     current = self.measure_current()
                     conn.sendall(str(current).encode("utf-8"))
                 elif command:
-                    self.log.warning("Unknown command %r from %s", command, addr)
+                    shown = command if len(command) <= 80 else command[:80] + b"..."
+                    self.log.warning("Unknown command %r (%d bytes) from %s", shown, len(command), addr)
                     conn.sendall(ERROR_RESPONSE)
                 else:
                     # Connected and closed without a command (e.g. a readiness probe).
                     self.log.debug("Empty request from %s", addr)
+                self._close_gracefully(conn)
             except socket.timeout:
                 self.log.warning("Client %s timed out after %ss", addr, self.connection_timeout)
             except Exception:  # never let one bad request kill the server thread
                 self.log.exception("Error while serving %s", addr)
+
+    @staticmethod
+    def _close_gracefully(conn: socket.socket) -> None:
+        """Half-close, then drain unread request bytes (bounded).
+
+        Closing a socket that still has unread input makes TCP send a reset, and the client
+        would see "connection reset" instead of the reply (e.g. for an oversized command).
+        """
+        try:
+            conn.shutdown(socket.SHUT_WR)
+            drained = 0
+            while drained < MAX_DRAIN_SIZE:
+                chunk = conn.recv(RECV_BUFFER_SIZE)
+                if not chunk:
+                    break
+                drained += len(chunk)
+        except OSError:
+            pass  # the client may already be gone - nothing left to protect
 
     def _receive_command(self, conn: socket.socket) -> bytes:
         """Read until the full command arrived, the client closed, or it can no longer match."""
