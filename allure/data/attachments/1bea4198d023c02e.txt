@@ -1,3 +1,0 @@
-WARNING  src.sampling.sampler:sampler.py:88 entes slot 0: 127.0.0.1:1 - [Errno 111] Connection refused
-WARNING  src.sampling.sampler:sampler.py:88 entes slot 1: 127.0.0.1:1 - [Errno 111] Connection refused
-WARNING  src.sampling.sampler:sampler.py:88 entes slot 2: 127.0.0.1:1 - [Errno 111] Connection refused

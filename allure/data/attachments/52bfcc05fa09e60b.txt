@@ -1,1 +1,0 @@
-WARNING  src.storage.result_store:result_store.py:148 Skipping corrupt line 2 in /tmp/pytest-of-runner/pytest-0/test_corrupt_index_line_is_ski0/results/index.jsonl
