@@ -1,5 +1,6 @@
 # Development and CI dependencies. Not needed to run the framework itself.
 -r requirements.txt
+-r requirements-viz.txt  # charts are generated and attached to Allure in CI
 pytest>=7.4,<9          # test runner, fixtures, markers (smoke / sanity / regression)
 pytest-timeout>=2.2,<3  # a hung socket test fails instead of blocking CI
 allure-pytest>=2.13,<3  # Allure results (report + history trends are generated in CI)
