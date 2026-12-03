@@ -25,12 +25,12 @@ class MonotonicClock:
 
     ``time.sleep(x)`` may return late: the OS is allowed to delay ("coalesce") timers, and on
     macOS - especially virtualized CI runners - a 90 ms sleep was measured returning 40-70 ms
-    late. The slack an OS takes grows with the requested duration, so ``sleep`` waits in short
-    chunks (``max_chunk_s``) and busy-waits only the final ``spin_s``. Cost: a few hundred
-    short wake-ups per second while waiting - negligible for a measurement tool.
+    late, and even 5 ms timers slipped by ~10 ms there. The slack grows with the timer length, so
+    ``sleep`` waits in 1 ms chunks (``max_chunk_s``) and busy-waits only the final ``spin_s``.
+    Cost: measured 3-5 % of one CPU core while waiting - negligible for a measurement tool.
     """
 
-    def __init__(self, max_chunk_s: float = 0.005, spin_s: float = 0.001):
+    def __init__(self, max_chunk_s: float = 0.001, spin_s: float = 0.001):
         self.max_chunk_s = max_chunk_s
         self.spin_s = spin_s
 

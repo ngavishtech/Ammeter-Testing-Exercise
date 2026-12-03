@@ -150,7 +150,7 @@ flowchart TB
 | D23 | **Python 3.11+ supported** | Claim 3.9+ | 3.9 and 3.10 are end-of-life. Only versions that CI actually tests are claimed. |
 | D24 | **Test isolation from the CI archive + tag-filtered publishing** | Trust every test to pass its own directory | Found in the first CI run: `AMMETER_RESULTS_DIR` (set for device runs) overrode the integration tests' temporary archive, so their runs were published. Two independent safeguards now prevent it. |
 | D25 | **Test failures become GitHub annotations** (conftest hook, no plugin) | Read raw logs | The failing test, file, line and message appear on the run and pull request, and through the public API. |
-| D26 | **Precise sleep (chunked sleep + final spin) in the real clock** | Plain `time.sleep`; full busy-wait | Plain sleep oversleeps by tens of ms on macOS (timer coalescing). A full busy-wait burns a CPU core. Short chunks keep every OS timer short, so it can't be delayed much, at ~2 % CPU. |
+| D26 | **Precise sleep (chunked sleep + final spin) in the real clock** | Plain `time.sleep`; full busy-wait | Plain sleep oversleeps by tens of ms on macOS (timer coalescing). A full busy-wait burns a CPU core. 1 ms chunks keep every OS timer short, so it can't be delayed much, at 3–5 % CPU while waiting. |
 
 ---
 
@@ -183,7 +183,7 @@ Each row was reproduced before the fix and is now covered by an automated regres
 | B14 | 🟠 | `client.py` | ≈ 15 ms per reading on Windows | Connect timeout uses `select()` on the timer tick | Blocking connect + I/O timeout (D4) |
 | B15 | 🟡 | `client.py` | A prefix of a valid command waited 2 s | Server can't know more bytes aren't coming | Client half-close (D2) |
 | B16 | 🟡 | `base_ammeter.py` *(found by the Phase 2 tests)* | An oversized request (> 4 KB) got "connection reset" instead of `ERROR` | Closing a socket with unread input makes TCP send RST | Half-close and bounded drain before closing |
-| B17 | 🟠 | `src/sampling/clock.py` *(found by CI on macOS)* | Slot starts 40–70 ms late on macOS runners; at 50 Hz slots were missed | macOS coalesces timers: a 90 ms `time.sleep` returned tens of ms late, and the slack grows with the requested duration | Precise sleep: short chunks (≤ 5 ms) + 1 ms final busy-wait. Measured locally: overshoot 0.39 ms → 0.003 ms, ~2 % CPU while waiting (D26) |
+| B17 | 🟠 | `src/sampling/clock.py` *(found by CI on macOS)* | Slot starts 40–70 ms late on macOS runners; at 50 Hz slots were missed | macOS coalesces timers: a 90 ms `time.sleep` returned tens of ms late, and the slack grows with the requested duration | Precise sleep: 1 ms chunks + 1 ms final busy-wait. CI on macOS: 5 ms chunks still slipped ~10 ms (median), hence 1 ms. Locally: overshoot 0.39 ms → 0.002 ms at 3–5 % CPU while waiting (D26) |
 | F1 | 🔴 | `test_framework.py` | `NameError: Dict` | Missing import | Import added |
 | F2 | 🔴 | environment | `ModuleNotFoundError: yaml` | Nothing installed | venv + trimmed requirements |
 | F3 | 🟠 | packages | No `__init__.py` files | Implicit namespace packages | Added |
