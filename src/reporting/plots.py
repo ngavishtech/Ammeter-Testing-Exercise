@@ -318,3 +318,86 @@ def trend_figure(entries: List[Dict], ammeter: str, current_run_id: Optional[str
     ax_cv.set_xlim(0.5, len(entries) + 0.5)
     ax_cv.set_xlabel("run start (UTC: time, and the date where it changes)")
     return fig
+
+
+# ----------------------------------------------------------------------------- accuracy (ACC)
+def plot_accuracy(report, path: Path) -> Path:
+    return _save(accuracy_figure(report), path)
+
+
+def accuracy_figure(report):
+    """Reference-bench error per level (mean +- SD, tolerance band) and the reliability ranking."""
+    plt = _pyplot()
+    devices = list(report.bench)
+    levels = report.settings["levels_pct_of_range"]
+    tolerance = report.settings["tolerance_pct"]
+    per_level = report.settings["samples_per_level"]
+    fig, (ax_err, ax_score) = plt.subplots(1, 2, figsize=(11, 4.4), gridspec_kw={"width_ratios": [3, 2], "wspace": 0.4})
+    fig.suptitle("Accuracy against a known reference", x=0.06, ha="left", fontsize=11, fontweight="bold", color=INK)
+
+    ax_err.set_title("Error vs reference [% of reading], mean ± 1 SD")
+    band = ax_err.axhspan(-tolerance, tolerance, color=GRID, alpha=0.6, linewidth=0, zorder=0,
+                          label=f"tolerance ±{tolerance:g}%")
+    ax_err.axhline(0, color=AXIS, linewidth=1)
+    width = 0.12 * (max(levels) - min(levels) or 10) / max(len(devices), 1)
+    for k, name in enumerate(devices):
+        pairs = report.bench_pairs[name]
+        means, sds = [], []
+        for i in range(len(levels)):
+            chunk = pairs[i * per_level:(i + 1) * per_level]
+            errors = [(reading - ref) / ref * 100.0 for ref, reading in chunk]
+            means.append(statistics.fmean(errors))
+            sds.append(statistics.stdev(errors) if len(errors) > 1 else 0.0)
+        xs = [lv + (k - (len(devices) - 1) / 2) * width for lv in levels]     # side by side, no overlap
+        ax_err.errorbar(xs, means, yerr=sds, fmt="o", markersize=8, color=device_color(name), ecolor=device_color(name),
+                        elinewidth=2, capsize=0, markeredgecolor=SURFACE, markeredgewidth=1.5, label=name, zorder=3)
+    ax_err.set_xticks(levels, [f"{lv:g}%" for lv in levels])
+    ax_err.set_xlabel("reference level (% of each device's range)")
+    # Legend below the axis: inside the plot it can sit on a data point.
+    ax_err.legend(loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=len(devices) + 1)
+
+    ax_score.set_title("Reliability score (higher is better)")
+    ranking = report.reliability
+    names = [r["ammeter"] for r in ranking]
+    scores = [r["score"] for r in ranking]
+    ax_score.barh(names, scores, color=[device_color(n) for n in names], height=0.5, zorder=3)
+    for y, (score, row) in enumerate(zip(scores, ranking)):
+        ax_score.annotate(f"{score:.0f}  (#{row['rank']})", (score, y), xytext=(4, 0), textcoords="offset points",
+                          va="center", color=INK, fontsize=9)
+    ax_score.invert_yaxis()
+    ax_score.set_xlim(0, 125)
+    ax_score.set_xlabel("score: 100 minus weighted penalties")
+    ax_score.grid(axis="y", visible=False)
+    return fig
+
+
+def plot_bland_altman(report, path: Path) -> Path:
+    return _save(bland_altman_figure(report), path)
+
+
+def bland_altman_figure(report):
+    """One panel per device pair: difference vs mean of reading / reference."""
+    plt = _pyplot()
+    pairs = list(report.agreement)
+    fig, axes = plt.subplots(1, len(pairs), figsize=(4.6 * len(pairs), 3.8), squeeze=False,
+                             gridspec_kw={"wspace": 0.75})
+    fig.suptitle("Agreement between devices (Bland-Altman on reading ÷ reference)", x=0.06, ha="left",
+                 fontsize=11, fontweight="bold", color=INK)
+    normalised = {name: [reading / ref for ref, reading in p] for name, p in report.bench_pairs.items()}
+    for ax, pair in zip(axes[0], pairs):
+        a, b = pair.split(" vs ")
+        means = [(x + y) / 2 for x, y in zip(normalised[a], normalised[b])]
+        diffs = [x - y for x, y in zip(normalised[a], normalised[b])]
+        stats_ = report.agreement[pair]
+        ax.set_title(f"{a} − {b}")
+        ax.scatter(means, diffs, s=16, color=INK_2, edgecolors=SURFACE, linewidths=0.6, zorder=3)
+        for value, label, style in ((stats_["mean_difference"], "mean", "-"),
+                                    (stats_["loa_high"], "+1.96 SD", "--"), (stats_["loa_low"], "−1.96 SD", "--")):
+            ax.axhline(value, color=INK, linewidth=1, linestyle=style, zorder=2)
+            # Outside the plot area on the right: limit labels can never cover a data point.
+            ax.annotate(label + "\n" + f"{value:+.3f}", (1.0, value), xycoords=("axes fraction", "data"), xytext=(4, 0),
+                        textcoords="offset points", ha="left", va="center", color=INK, fontsize=8,
+                        annotation_clip=False)
+        ax.set_xlabel("mean of the two (reading ÷ reference)")
+        ax.set_ylabel("difference")
+    return fig

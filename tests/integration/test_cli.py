@@ -138,3 +138,13 @@ def test_cli_plot_runs_comparison_and_trend(isolated_config, tmp_path):
 def test_cli_plot_without_arguments_is_a_usage_error(isolated_config):
     result = run("run_tests.py", "plot", "--config", isolated_config)
     assert result.returncode == 2 and "Nothing to plot" in result.stderr
+
+
+def test_cli_accuracy_report(isolated_config, tmp_path):
+    result = run("run_tests.py", "accuracy", "-n", "5", "-f", "20", "--no-save", "--json",
+                 "--out", tmp_path / "acc", "--config", isolated_config)
+    assert result.returncode == 0, result.stderr
+    data = json.loads(result.stdout)
+    assert data["most_reliable"] in {"greenlee", "entes", "circutor"}
+    assert {"precision", "conformance", "bench", "agreement", "reliability"} <= set(data)
+    assert (tmp_path / "acc" / "accuracy.json").exists()

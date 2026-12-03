@@ -149,3 +149,18 @@ def test_run_and_comparison_charts_have_no_overlapping_tick_labels():
     runs = [make_run(n, [1.0, 2.0, 3.0, 4.0]) for n in ("greenlee", "entes", "circutor")]
     assert tick_label_overlaps(plots.run_figure(long_run)) == []
     assert tick_label_overlaps(plots.comparison_figure(runs)) == []
+
+
+def test_accuracy_charts_render_without_overlapping_tick_labels(tmp_path):
+    from src.analysis.accuracy import assess
+
+    specs = {n: AmmeterSpec(n, "h", 0, "C", expected_range=r) for n, r in
+             (("greenlee", (0.01, 100.0)), ("entes", (5.0, 200.0)), ("circutor", (0.001, 0.1)))}
+    runs = {n: make_run(n, [1.0, 2.0, 3.0, 4.0]) for n in specs}
+    cfg = {"reference": {"samples_per_level": 10, "seed": 2, "devices": {
+        "greenlee": {"noise_pct": 1.5}, "entes": {"gain_error_pct": -2.5}, "circutor": {"offset": 0.0005}}}}
+    report = assess(runs, specs, cfg)
+    assert tick_label_overlaps(plots.accuracy_figure(report)) == []
+    assert tick_label_overlaps(plots.bland_altman_figure(report)) == []
+    assert is_png(plots.plot_accuracy(report, tmp_path / "a.png"))
+    assert is_png(plots.plot_bland_altman(report, tmp_path / "b.png"))

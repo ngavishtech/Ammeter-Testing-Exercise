@@ -13,6 +13,7 @@
     python run_tests.py archive --into DIR [--tag T] # merge local runs into another archive
     python run_tests.py plot RUN_ID [RUN_ID ...]     # run charts; 2+ runs also get a device comparison
     python run_tests.py plot --trend entes           # measurement trend from the archive (or: all)
+    python run_tests.py accuracy                     # precision, model conformance, reference bench, ranking
 
 Exit codes: 0 = every run passed (or degraded within limits) - for --scenario: every run ended
 with a verdict the scenario expects; 1 = a run failed or was aborted (scenario: unexpected verdict),
@@ -157,6 +158,33 @@ def cmd_plot(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_accuracy(args: argparse.Namespace) -> int:
+    from datetime import datetime, timezone
+
+    from src.analysis.accuracy import assess
+    from src.reporting import plots
+    from src.reporting.console import format_accuracy
+
+    with AmmeterTestFramework(args.config, overrides=build_overrides(args), results_dir=args.results_dir) as fw:
+        runs = fw.run_all(args.ammeter, save=not args.no_save, tags=["accuracy"])
+        report = assess(runs, fw.specs, fw.config.get("accuracy"))
+        out = Path(args.out) if args.out else fw.store.root / "accuracy" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "accuracy.json").write_text(json.dumps(report.to_dict(include_pairs=True), indent=2, default=str) + "\n",
+                                       encoding="utf-8")
+    written = [out / "accuracy.json"]
+    if plots.available():
+        written += [plots.plot_accuracy(report, out / "accuracy.png"), plots.plot_bland_altman(report, out / "bland_altman.png")]
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2, default=str))
+    else:
+        print(format_accuracy(report))
+        print()
+        for path in written:
+            print(f"Saved       {relative_to_project(path)}")
+    return EXIT_OK
+
+
 def cmd_archive(args: argparse.Namespace) -> int:
     added = ResultStore(Path(args.into)).merge_from(_store(args), tag=args.tag)
     scope = f" tagged '{args.tag}'" if args.tag else ""
@@ -213,6 +241,17 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     plt_.add_argument("--limit", type=int, default=20, help="runs in a trend (default 20)")
     plt_.add_argument("--out", help="output directory (default: <archive>/plots)")
     plt_.set_defaults(func=cmd_plot)
+
+    acc = sub.add_parser("accuracy", parents=[common], help="accuracy assessment (ACC-1..4)")
+    acc.add_argument("-a", "--ammeter", action="append", help="ammeter name (repeatable; default all)")
+    acc.add_argument("-n", "--count", type=int, help="readings per device run")
+    acc.add_argument("-d", "--duration", type=float, help="run duration in seconds")
+    acc.add_argument("-f", "--frequency", type=float, help="sampling frequency in Hz")
+    acc.add_argument("--seed", type=int, help="seed for reproducible emulator readings")
+    acc.add_argument("--no-save", action="store_true", help="do not archive the device runs")
+    acc.add_argument("--json", action="store_true", help="print the report as JSON")
+    acc.add_argument("--out", help="output directory (default: <archive>/accuracy/<timestamp>)")
+    acc.set_defaults(func=cmd_accuracy, faults=None)
 
     arc = sub.add_parser("archive", parents=[common], help="merge local runs into another archive")
     arc.add_argument("--into", required=True)
