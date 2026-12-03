@@ -96,3 +96,56 @@ def test_framework_writes_the_run_chart_into_the_archive(tmp_path):
         run = fw.run("entes")
     assert run.metadata["plots"] == ["plots/run_overview.png"]
     assert is_png(fw.store.run_dir(run.run_id) / "plots" / "run_overview.png")
+
+
+# ----------------------------------------------------------------------------- layout quality
+def tick_label_overlaps(fig):
+    """Pairs of visible tick labels whose rendered boxes intersect, on any axis of the figure."""
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    overlaps = []
+    for ax in fig.axes:
+        for axis in (ax.xaxis, ax.yaxis):
+            boxes = [(t.get_text(), t.get_window_extent(renderer)) for t in axis.get_ticklabels()
+                     if t.get_visible() and t.get_text()]
+            for i in range(len(boxes)):
+                for j in range(i + 1, len(boxes)):
+                    if boxes[i][1].overlaps(boxes[j][1]):
+                        overlaps.append((boxes[i][0], boxes[j][0]))
+    import matplotlib.pyplot as plt
+    plt.close(fig)
+    return overlaps
+
+
+def history(n, minutes_apart=4, start_day=3, start_hour=7):
+    entries = []
+    for i in range(n):
+        total = start_hour * 60 + i * minutes_apart
+        day, minute = start_day + total // (24 * 60), total % (24 * 60)
+        entries.append({"run_id": f"R{i}", "mean": 60 + i % 7, "std": 30, "cv_pct": 50 + i % 9,
+                        "status": "passed", "unit": "A",
+                        "started_at_utc": f"2026-12-{day:02d}T{minute // 60:02d}:{minute % 60:02d}:00+00:00"})
+    return entries
+
+
+@pytest.mark.sanity
+@pytest.mark.parametrize("n", [1, 3, 12, 20, 40])
+def test_trend_time_labels_never_overlap(n):
+    """Regression: 12 runs printed 12 'MM-DD HH:MM' labels that ran into each other."""
+    assert tick_label_overlaps(plots.trend_figure(history(n), "entes")) == []
+
+
+def test_trend_labels_show_the_date_only_where_it_changes():
+    entries = history(30, minutes_apart=60, start_hour=12)            # spans midnight into Dec 4
+    positions, labels = plots.run_time_ticks(entries, axis_width_in=9)
+    assert labels[0].endswith("\n12-03")
+    assert sum("\n" in label for label in labels) == 2                 # first tick + the new day
+    assert positions[-1] == len(entries)                               # newest run always labelled
+    assert tick_label_overlaps(plots.trend_figure(entries, "entes")) == []
+
+
+def test_run_and_comparison_charts_have_no_overlapping_tick_labels():
+    long_run = make_run("entes", [40.0 + (i % 13) * 5 for i in range(600)])
+    runs = [make_run(n, [1.0, 2.0, 3.0, 4.0]) for n in ("greenlee", "entes", "circutor")]
+    assert tick_label_overlaps(plots.run_figure(long_run)) == []
+    assert tick_label_overlaps(plots.comparison_figure(runs)) == []

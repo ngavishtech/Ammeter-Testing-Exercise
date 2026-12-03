@@ -99,6 +99,10 @@ def _label(ax, x, y, text, color=INK_2, **kwargs):
 
 # ----------------------------------------------------------------------------- one run
 def plot_run(run: RunResult, path: Path) -> Path:
+    return _save(run_figure(run), path)
+
+
+def run_figure(run: RunResult):
     plt = _pyplot()
     color = device_color(run.ammeter)
     unit = run.summary.get("unit", "A")
@@ -193,11 +197,15 @@ def plot_run(run: RunResult, path: Path) -> Path:
         ax_time.legend(loc="upper right")
         ax_time.set_ylim(bottom=0)
     ax_time.set_xlabel("time from start [s]")
-    return _save(fig, path)
+    return fig
 
 
 # ----------------------------------------------------------------------------- devices
 def plot_comparison(runs: Iterable[RunResult], path: Path) -> Path:
+    return _save(comparison_figure(runs), path)
+
+
+def comparison_figure(runs: Iterable[RunResult]):
     plt = _pyplot()
     runs = [r for r in runs if r.values]
     names = [r.ammeter for r in runs]
@@ -237,17 +245,49 @@ def plot_comparison(runs: Iterable[RunResult], path: Path) -> Path:
     ax_cv.set_xlabel("CV [%]  (lower = more precise)")
     ax_cv.grid(axis="y", visible=False)
     ax_cv.set_xlim(0, max(cvs + [1]) * 1.25)
-    return _save(fig, path)
+    return fig
 
 
 # ----------------------------------------------------------------------------- trend
+TREND_WIDTH_IN = 10.0
+TICK_SLOT_IN = 0.6           # horizontal room one "HH:MM" tick label needs, incl. a gap (verified by test)
+
+
+def run_time_ticks(entries: List[Dict], axis_width_in: float) -> tuple:
+    """Positions and two-line labels for runs on a time axis that never overlap.
+
+    Line 1 is the time (HH:MM); line 2 the date (MM-DD), shown only on the first tick and when the
+    day changes. Labels are thinned by how many fit the axis width, and the newest run is always
+    labelled.
+    """
+    n = len(entries)
+    if n == 0:
+        return [], []
+    fit = max(2, int(axis_width_in / TICK_SLOT_IN))
+    step = max(1, math.ceil(n / fit))
+    picks = list(range(n - 1, -1, -step))[::-1]           # anchored on the newest run
+    positions, labels, last_day = [], [], None
+    for i in picks:
+        stamp = entries[i].get("started_at_utc") or ""
+        day, time_ = (stamp[5:10], stamp[11:16]) if len(stamp) >= 16 else ("", f"#{i + 1}")
+        labels.append(time_ if day == last_day else time_ + "\n" + day)
+        last_day = day
+        positions.append(i + 1)
+    return positions, labels
+
+
 def plot_trend(entries: List[Dict], ammeter: str, path: Path, current_run_id: Optional[str] = None) -> Path:
     """``entries``: archive index entries of one device, oldest first."""
+    return _save(trend_figure(entries, ammeter, current_run_id), path)
+
+
+def trend_figure(entries: List[Dict], ammeter: str, current_run_id: Optional[str] = None):
     plt = _pyplot()
     color = device_color(ammeter)
     entries = [e for e in entries if e.get("mean") is not None]
     xs = list(range(1, len(entries) + 1))
-    fig, (ax_mean, ax_cv) = plt.subplots(2, 1, figsize=(9, 5.6), sharex=True, gridspec_kw={"hspace": 0.35})
+    fig, (ax_mean, ax_cv) = plt.subplots(2, 1, figsize=(TREND_WIDTH_IN, 5.8), sharex=True,
+                                         gridspec_kw={"hspace": 0.35})
     unit = entries[0].get("unit", "A") if entries else "A"
     fig.suptitle(f"{ammeter}  ·  measurement trend over the last {len(entries)} archived runs", x=0.06,
                  ha="left", fontsize=11, fontweight="bold", color=INK)
@@ -272,8 +312,9 @@ def plot_trend(entries: List[Dict], ammeter: str, path: Path, current_run_id: Op
     ax_cv.set_title("Spread per run: CV [%]")
     ax_cv.plot(xs, [e.get("cv_pct") or 0 for e in entries], color=color, linewidth=2, marker="o", markersize=5)
     ax_cv.set_ylim(bottom=0)
-    labels = [(e.get("started_at_utc") or e["run_id"])[5:16].replace("T", " ") for e in entries]
-    step = max(1, len(xs) // 8)
-    ax_cv.set_xticks(xs[::step], labels[::step], rotation=0)
-    ax_cv.set_xlabel("run start (UTC, MM-DD HH:MM)")
-    return _save(fig, path)
+    axis_width_in = TREND_WIDTH_IN * (fig.subplotpars.right - fig.subplotpars.left)
+    positions, labels = run_time_ticks(entries, axis_width_in)
+    ax_cv.set_xticks(positions, labels)
+    ax_cv.set_xlim(0.5, len(entries) + 0.5)
+    ax_cv.set_xlabel("run start (UTC: time, and the date where it changes)")
+    return fig
