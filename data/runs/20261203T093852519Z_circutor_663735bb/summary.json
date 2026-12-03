@@ -1,0 +1,78 @@
+{
+  "run_id": "20261203T093852519Z_circutor_663735bb",
+  "ammeter": "circutor",
+  "status": "passed",
+  "checks": [
+    {
+      "name": "success_rate",
+      "passed": true,
+      "detail": "100.0% of 20 slots OK (min 95%); 0 connection, 0 protocol, 0 missed"
+    },
+    {
+      "name": "min_valid_samples",
+      "passed": true,
+      "detail": "20 valid readings (min 2)"
+    },
+    {
+      "name": "values_in_expected_range",
+      "passed": true,
+      "detail": "0 reading(s) outside [0.001, 0.1]"
+    }
+  ],
+  "summary": {
+    "unit": "A",
+    "statistics": {
+      "count": 20,
+      "mean": 0.03055684429756016,
+      "median": 0.029256880808533246,
+      "std": 0.014667514972874496,
+      "min": 0.007057628502126536,
+      "max": 0.06194180852285055,
+      "range": 0.05488418002072401,
+      "cv_pct": 48.000751746624694,
+      "sem": 0.0032797560540343356,
+      "ci95_low": 0.023692314876466294,
+      "ci95_high": 0.037421373718654026,
+      "p05": 0.009099632322010092,
+      "p25": 0.022962991408453686,
+      "p75": 0.0359921917495839,
+      "p95": 0.052784549548300114,
+      "iqr": 0.013029200341130216,
+      "outliers": 1
+    },
+    "timing": {
+      "slots": 20,
+      "ok": 20,
+      "connection_errors": 0,
+      "protocol_errors": 0,
+      "missed": 0,
+      "success_rate": 1.0,
+      "planned_frequency_hz": 10.0,
+      "achieved_frequency_hz": 9.99999152632295,
+      "frequency_error_pct": 8.473677050702122e-05,
+      "elapsed_s": 1.9003713170000012,
+      "latency_mean_ms": 0.3531311499997969,
+      "latency_p95_ms": 0.3865444999973988,
+      "latency_max_ms": 0.4022100000042883,
+      "jitter_mean_ms": 0.002933649999843635,
+      "jitter_p95_ms": 0.0036596999993088186,
+      "jitter_max_ms": 0.00367299999903814
+    },
+    "consistency": {
+      "drift_per_sample": -0.0004679261839973938,
+      "drift_pct_of_mean": -29.09527374415545,
+      "half_change_pct": -13.774310952160263,
+      "control_low": -0.013445700621063327,
+      "control_high": 0.07455938921618364,
+      "out_of_control": 0
+    },
+    "range": {
+      "expected": [
+        0.001,
+        0.1
+      ],
+      "out_of_range": 0,
+      "out_of_range_indexes": []
+    }
+  }
+}

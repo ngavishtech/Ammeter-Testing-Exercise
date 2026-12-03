@@ -1,0 +1,10 @@
+=== greenlee | 20261203T093903256Z_greenlee_4fc78e6d | PASSED ===
+Plan        5 readings @ 10 Hz (0.5 s), overrun policy: skip
+Collection  5/5 ok (100.0%), 0 connection / 0 protocol errors, 0 missed
+Timing      achieved 9.9996 Hz | jitter p95 0.0192 ms | latency mean 0.307 ms
+Statistics  mean 0.472701 | median 0.0947058 | std 0.83195 | min 0.0197525 | max 1.95426 [A]
+Precision   CV 176.0% | 95% CI [-0.560136, 1.50554] | p05 0.0286359 | p95 1.60953 | IQR 0.166448 | outliers 1
+Consistency drift -308.4% | half-to-half -89.8% | out of control 0
+  [PASS] success_rate: 100.0% of 5 slots OK (min 95%); 0 connection, 0 protocol, 0 missed
+  [PASS] min_valid_samples: 5 valid readings (min 2)
+  [PASS] values_in_expected_range: 0 reading(s) outside [0.01, 100.0]
