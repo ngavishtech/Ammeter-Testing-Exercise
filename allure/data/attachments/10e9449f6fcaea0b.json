@@ -1,0 +1,74 @@
+{
+  "status": "passed",
+  "checks": [
+    {
+      "name": "success_rate",
+      "passed": true,
+      "detail": "100.0% of 20 slots OK (min 95%); 0 connection, 0 protocol, 0 missed"
+    },
+    {
+      "name": "min_valid_samples",
+      "passed": true,
+      "detail": "20 valid readings (min 2)"
+    },
+    {
+      "name": "values_in_expected_range",
+      "passed": true,
+      "detail": "0 reading(s) outside [0.01, 100.0]"
+    }
+  ],
+  "unit": "A",
+  "statistics": {
+    "count": 20,
+    "mean": 0.2656532193919747,
+    "median": 0.158454065453972,
+    "std": 0.26706839553829614,
+    "min": 0.02412746014023651,
+    "max": 0.9329957915438156,
+    "range": 0.9088683314035791,
+    "cv_pct": 100.53271560177606,
+    "sem": 0.05971830870654317,
+    "ci95_low": 0.14066279926917988,
+    "ci95_high": 0.39064363951476955,
+    "p05": 0.0475492601757114,
+    "p25": 0.09053984806012105,
+    "p75": 0.35375228582147145,
+    "p95": 0.8820768639313853,
+    "iqr": 0.2632124377613504,
+    "outliers": 2
+  },
+  "timing": {
+    "slots": 20,
+    "ok": 20,
+    "connection_errors": 0,
+    "protocol_errors": 0,
+    "missed": 0,
+    "success_rate": 1.0,
+    "planned_frequency_hz": 10.0,
+    "achieved_frequency_hz": 10.000003421053794,
+    "frequency_error_pct": 3.421053794028239e-05,
+    "elapsed_s": 1.9002500699999985,
+    "latency_mean_ms": 0.24359385000067846,
+    "latency_p95_ms": 0.33386305000107086,
+    "latency_max_ms": 0.36910900000464153,
+    "jitter_mean_ms": 0.0024789500002356246,
+    "jitter_p95_ms": 0.005413999998238338,
+    "jitter_max_ms": 0.019245999997918872
+  },
+  "consistency": {
+    "drift_per_sample": 0.010938036253556395,
+    "drift_pct_of_mean": 78.23081884467075,
+    "half_change_pct": 25.415795185438977,
+    "control_low": -0.5355519672229136,
+    "control_high": 1.066858406006863,
+    "out_of_control": 0
+  },
+  "range": {
+    "expected": [
+      0.01,
+      100.0
+    ],
+    "out_of_range": 0,
+    "out_of_range_indexes": []
+  }
+}
