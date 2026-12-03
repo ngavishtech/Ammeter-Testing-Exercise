@@ -1,13 +1,14 @@
 """Device acceptance runs: the framework testing the ammeters.
 
-Each test is one archived run (sample -> analyze -> verdict) on one device. In Allure every run
+Each test is one archived run (sample -> analyze -> verdict) on one device. What "acceptance"
+means - plan, acceptance rules, tags - is the ``acceptance`` scenario in config.yaml (BON-3). In Allure every run
 shows its report, statistics, samples and metadata as attachments, and a measurement trend built
 from the published archive (``AMMETER_ARCHIVE_DIR``, the ``data/`` folder of the gh-pages branch).
 
 Environment:
   AMMETER_RESULTS_DIR   where runs are archived (CI publishes them); default: a temp directory
   AMMETER_ARCHIVE_DIR   previously published archive, for trends; optional
-  DEVICE_TEST_COUNT / DEVICE_TEST_FREQUENCY_HZ   sampling plan (default from config.yaml)
+  DEVICE_TEST_COUNT / DEVICE_TEST_FREQUENCY_HZ   override the scenario's sampling plan
 """
 import os
 import statistics
@@ -18,13 +19,16 @@ import pytest
 from src.core.models import RunStatus
 from src.reporting.console import format_run, format_summary_table, num
 from src.storage.result_store import ResultStore
+from src.testing.scenarios import get_scenario
 from src.testing.test_framework import AmmeterTestFramework
+from src.utils.config import deep_merge, load_config
 
 from tests.conftest import PROJECT_ROOT
 from tests.helpers import allure, attach_file, attach_json, attach_text, step
 
 FEATURE = "Device acceptance"
 AMMETERS = ["greenlee", "entes", "circutor"]
+SCENARIO = get_scenario(load_config(PROJECT_ROOT / "config" / "config.yaml"), "acceptance")
 TREND_RUNS = 20
 _RUNS = {}
 
@@ -32,9 +36,9 @@ _RUNS = {}
 @pytest.fixture(scope="module")
 def device_framework(tmp_path_factory):
     results_dir = os.environ.get("AMMETER_RESULTS_DIR") or str(tmp_path_factory.mktemp("device-results"))
-    overrides = {"ammeters": {name: {"port": 0} for name in AMMETERS}}
+    overrides = deep_merge(SCENARIO.overrides(), {"ammeters": {name: {"port": 0} for name in AMMETERS}})
     if os.environ.get("DEVICE_TEST_COUNT") or os.environ.get("DEVICE_TEST_FREQUENCY_HZ"):
-        overrides["testing"] = {"sampling": {
+        overrides["testing"] = {**overrides.get("testing", {}), "sampling": {
             "measurements_count": int(os.environ.get("DEVICE_TEST_COUNT", "20")),
             "total_duration_seconds": None,
             "sampling_frequency_hz": float(os.environ.get("DEVICE_TEST_FREQUENCY_HZ", "10"))}}
@@ -76,7 +80,7 @@ def test_device_acceptance(device_framework, archive, name):
 
     with step(f"Sample {name}: {device_framework.plan.measurements_count} readings "
               f"@ {device_framework.plan.sampling_frequency_hz:g} Hz"):
-        run = device_framework.run(name, tags=["acceptance"])
+        run = device_framework.run(name, tags=SCENARIO.run_tags)
         _RUNS[name] = run
     run_dir = device_framework.store.run_dir(run.run_id)
 
