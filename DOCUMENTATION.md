@@ -63,6 +63,7 @@ The one-page version. The rest of this document gives the evidence and reasoning
 8. [What the System Produces: Output Examples](#8-what-the-system-produces-output-examples)
 9. [Requirement Coverage Status](#9-requirement-coverage-status)
 10. [Known Limitations and Next Steps](#10-known-limitations-and-next-steps)
+11. [Operating Guide: Configuration, CI and Charts](#11-operating-guide-configuration-ci-and-charts)
 
 ---
 
@@ -298,7 +299,7 @@ The same structure is rendered as a console report, a cross-device summary table
 | all three | – | must agree within ±1 sample, otherwise `SamplingConfigError` |
 | fewer than two, or invalid values | – | `SamplingConfigError` with the reason |
 
-The frequency ceiling is 1000 Hz, because one TCP round trip per reading bounds the real rate. CLI options `-n` / `-d` / `-f` replace the whole set, so they never conflict with the values in config.
+The frequency ceiling is 1000 Hz, because one TCP round trip per reading bounds the real rate. CLI options `-n` / `-d` / `-f` replace the whole set, so they never conflict with the values in config. Give two of them; one alone is a usage error (exit 2) with a hint.
 
 **Precise timing (SAM-4):**
 - **Absolute deadlines:** slot *i* is scheduled at `t0 + i/f` on `time.perf_counter()` (monotonic, high resolution). Request latency never accumulates into drift (D14). A test runs 1,000 slots with 30 ms requests and checks the last slot starts exactly on time.
@@ -525,15 +526,15 @@ Faults      profile 'corrupted_data' injected: drop 3, error 4, nan 1 (32 reques
 |---|---|---|---|
 | `unit` | Pure logic: specs, plan resolution, sampler, clock, statistics, verdict, archive, reports, emulator formulas, fault profiles, scenarios, charts, accuracy math, CI hygiene | Fake clock, fake ammeter, temp directories | 182 |
 | `component` | Real sockets: protocol, Phase 1 regressions, unified API, real-clock timing, fault proxy | Emulators on OS-assigned ports (parallel-safe) | 42 |
-| `integration` | Framework end to end; `main.py` and `run_tests.py` as subprocesses | Isolated configs (port 0, temp archive) | 28 |
+| `integration` | Framework end to end; `main.py` and `run_tests.py` as subprocesses | Isolated configs (port 0, temp archive) | 29 |
 | `device` | Archived acceptance runs per ammeter + cross-device summary; error-simulation runs per fault profile; one test per config scenario; accuracy assessment | Allure attachments, archive trends, injected-vs-observed checks | 17 |
-| **total** | | | **269** (≈ 60 s locally; the matrix jobs skip `device`) |
+| **total** | | | **270** (≈ 60 s locally; the matrix jobs skip `device`) |
 
 | Suite | Purpose | Contents | Runtime | When |
 |---|---|---|---|---|
-| **Smoke** (`-m smoke`) | Is the build alive and wired? Broad and shallow. | Config loads; every device answers through the unified API; one run per device returns the full schema; `main.py` works (including on a cp1252 console); core statistics; archive round trip; transparent fault proxy, valid scenarios, run chart renders, noise-free bench recovery | 29 tests, ≈ 1 s | Every push and PR; gates everything else |
+| **Smoke** (`-m smoke`) | Is the build alive and wired? Broad and shallow. | Config loads; every device answers through the unified API; one run per device returns the full schema; `main.py` works (including on a cp1252 console); core statistics; archive round trip; transparent fault proxy, valid scenarios, run chart renders, noise-free bench recovery | 29 tests, ≈ 1 s of test time (≈ 3 s with startup) | Every push and PR; gates everything else |
 | **Sanity** (`-m sanity`, combine with an area marker) | Does the changed area work correctly? Narrow and deep. | Plan conflicts, drift-free scheduling, failure recording, verdict rules, run-ID uniqueness, comparison, CLI run/list/show/compare, unreachable device, every fault type and profile, negative scenarios, chart markers, accuracy method and ranking | 40 tests | After a change to a specific area |
-| **Regression** (all) | Did anything that used to work break, on any platform? | Everything, including every Phase 1 fix and the statistical fidelity of each emulator | 269 tests | CI on every push (Windows, Linux × Python 3.11 / 3.13; macOS × 3.13), nightly |
+| **Regression** (all) | Did anything that used to work break, on any platform? | Everything, including every Phase 1 fix and the statistical fidelity of each emulator | 270 tests | CI on every push (Windows, Linux × Python 3.11 / 3.13; macOS × 3.13), nightly |
 
 ### 7.3 Determinism and flakiness policy
 - **Seeds:** used for value assertions (B7 made this possible).
@@ -669,3 +670,93 @@ EntesAmmeter: Cannot listen on 127.0.0.1:5001 - [WinError 10048] ...            
 - **Accuracy on real hardware:** replace the simulated bench with readings against a calibrated current source; the same functions apply.
 - **Bootstrap confidence intervals:** for skewed devices (Greenlee), where the Student-t interval is a poor fit.
 - **Parallel tests:** run the suite with `pytest-xdist`. Ports are OS-assigned, so tests are already parallel-safe.
+
+---
+
+## 11. Operating Guide: Configuration, CI and Charts
+
+### 11.1 Running with configuration
+**Layers, from base to most specific.** Each layer is merged over the one before it, and everything is validated before any device starts. A configuration error exits with code 2.
+
+| Layer | How | Scope |
+|---|---|---|
+| 1. Base configuration | `config/config.yaml` | every run |
+| 2. Alternative file | `--config lab.yaml` (any copy of the base file) | one invocation |
+| 3. Scenario | `--scenario NAME`: its `sampling`, `acceptance`, `client` and `faults` merge over the base | one invocation |
+| 4. Explicit CLI options | `-a`, `-n/-d/-f` (give two), `--seed`, `--faults`, `--tag` | one invocation |
+| Archive location | `--results-dir` > env `AMMETER_RESULTS_DIR` > `result_management.results_dir` | – |
+
+**Recipes:**
+
+| Goal | In `config.yaml` | Or per run |
+|---|---|---|
+| Reproducible readings | `emulators.seed: 42` | `--seed 42` |
+| Another sampling plan | `testing.sampling`: any two of count, duration, frequency | `-n 50 -f 25` · `-d 10 -f 5` |
+| Stricter verdict | `testing.acceptance.max_frequency_error_pct: 5`, `max_jitter_p95_ms: 25`, `min_success_rate` | `--scenario precision_timing` |
+| A fourth device (same protocol) | new entry under `ammeters` (host, port, command, unit, expected_range) | `-a <name>` |
+| Real devices instead of emulators | `emulators.autostart: false`; real `host`/`port`; set `client.connect_timeout_seconds` | – |
+| Permanent fault injection | `error_simulation.enabled: true`, `apply: {entes: flaky_network}` (or `all`) | `--faults corrupted_data` |
+| A new test | new entry under `scenarios` (with `expect: [failed]` for a negative test) | `--scenario NAME` |
+| Accuracy bench and ranking | `accuracy.reference.devices` (gain, offset, noise), `reliability_weights`, `materiality_floors` | `accuracy -n 20 -f 10` |
+| Labels on runs | `result_management.tags: [nightly]` | `--tag nightly` |
+| Charts on or off | `analysis.visualization.enabled` | – |
+| Archive elsewhere | `result_management.results_dir` | `--results-dir DIR` or env `AMMETER_RESULTS_DIR` |
+
+**Example: a lab profile as its own file** (verified). Copy the base file and change five values:
+```yaml
+testing:
+  sampling: {measurements_count: 8, sampling_frequency_hz: 10}
+  acceptance: {max_jitter_p95_ms: 25}
+emulators: {seed: 5}
+error_simulation: {enabled: true, apply: {circutor: spikes}}
+```
+`AMMETER_RESULTS_DIR=/tmp/lab python run_tests.py run --config lab.yaml` → Greenlee and ENTES `passed`; CIRCUTOR `failed`, because the injected ×50 spikes left its narrow 0.001–0.1 A range; exit code 1; the archive is written to `/tmp/lab`.
+
+### 11.2 How CI works
+`.github/workflows/ci.yml` runs on every push to `main`, on pull requests, nightly at 03:00 UTC and on demand. A newer push cancels an older run of the same branch. `PYTHONUTF8=1` is set, and real-clock timing limits are loosened for shared runners (`TIMING_MAX_FREQ_ERROR=0.10`, `TIMING_MAX_JITTER_P95_MS=50`).
+
+```mermaid
+flowchart LR
+  T["push / PR / nightly / manual"] --> S["Smoke gate<br>ubuntu, Python 3.12<br>workflow hygiene + pytest -m smoke"]
+  S --> R["Regression matrix (5 jobs)<br>Windows, Linux x 3.11 / 3.13; macOS x 3.13<br>pytest -m 'not device'"]
+  S --> P["Report job (ubuntu)<br>full suite incl. device runs"]
+  P --> AL["Allure report + history"]
+  P --> AR["Artifact test-run-N (30 days)"]
+  P --> GP["gh-pages: /allure /reports/N /data /plots /index.html"]
+```
+
+| Job | What it does | Why |
+|---|---|---|
+| **Smoke gate** | Checks that no action runs on a deprecated Node.js runtime (D27), then runs `pytest -m smoke` | Fast and cheap; nothing else starts if the build is broken |
+| **Regression** | Everything except device runs, on 3 operating systems (5 jobs, `fail-fast: false`) | Cross-platform proof (CON-3). B3, B14 and B17 were OS-specific |
+| **Report** | Device acceptance runs, error-simulation runs, scenarios and accuracy, then publishing | Device runs publish results, so they run once, on one OS |
+
+**The report job, step by step:**
+1. **Restore** the published archive and Allure history from the `gh-pages` branch.
+2. **Run the full suite** with `--alluredir`. `AMMETER_RESULTS_DIR` collects this build's runs; `AMMETER_ARCHIVE_DIR` points to the published archive, so each device test can attach a trend chart. The step continues on failure, so a failing build still publishes its report.
+3. **Write a run summary** (latest runs and the report link) to the Actions page.
+4. **Generate the Allure report** (Allure 2.30.0 on Java 17) with history and build information.
+5. **Upload** the artifact `test-run-N`: results, raw Allure results and the report.
+6. **Assemble the site:** merge only `acceptance`-tagged runs into `data/` (D24), draw per-device trend charts, keep this build's report at `/reports/N/` (newest 20) and as `/allure/`, and stamp the build number into the landing page's asset URLs (D31).
+7. **Publish** to `gh-pages` (not for pull requests), then **fail the job** if any test failed.
+
+Test failures are also emitted as GitHub annotations with file, line and message (D25).
+
+### 11.3 Visualization layers
+| Layer | What | Where |
+|---|---|---|
+| **Data** | Every chart has a table behind it: `samples.csv`, `summary.json`, `index.jsonl`, `accuracy.json` | archive, Pages |
+| **Chart builders** | `*_figure()` builds a figure; `plot_*()` saves a PNG. matplotlib is imported lazily with the headless `Agg` backend; `available()` reports whether it is installed | `src/reporting/plots.py` |
+| **Design rules** | Fixed device colors (`device_color`), reserved status colors, plain log-axis ticks, no dual axes, palette checked with a validator | `plots.py` constants |
+| **Producers** | The framework (one chart per archived run), the CLI (`plot`, `plot --trend`, `accuracy`), device tests (Allure attachments), CI (trend charts for Pages) | `test_framework.py`, `run_tests.py`, `tests/device/`, `ci.yml` |
+| **Viewers** | Local files, the Allure report, the Pages landing page | – |
+
+| Chart | Panels | Produced by |
+|---|---|---|
+| Run overview | readings over time with ±3σ limits and failed slots · distribution · latency and jitter | every archived run (`runs/<id>/plots/run_overview.png`); `plot RUN_ID` |
+| Device comparison | readings ÷ own median (log scale) · CV | `plot RUN_ID RUN_ID ...`; Allure cross-device summary |
+| Measurement trend | run mean ± std over archived runs · CV per run | `plot --trend NAME`; each Allure acceptance test; Pages |
+| Accuracy | error per reference level with the tolerance band · reliability ranking | `accuracy`; Allure accuracy test |
+| Bland–Altman | one panel per device pair: mean difference and 95 % limits of agreement | `accuracy`; Allure accuracy test |
+
+**Failure policy:** without matplotlib, the framework logs one warning and runs normally; `plot` exits 2 with an install hint. A chart error is logged and never loses a measured run.

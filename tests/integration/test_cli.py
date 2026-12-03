@@ -73,6 +73,7 @@ def test_cli_json_output_is_machine_readable(isolated_config):
 
 @pytest.mark.parametrize("args, message", [
     (["run", "-n", "100", "-d", "1", "-f", "10"], "Inconsistent sampling"),
+    (["run", "-n", "5"], "give two of them"),
     (["run", "-a", "fluke"], "Unknown ammeter"),
     (["show", "no-such-run"], "not found"),
 ])

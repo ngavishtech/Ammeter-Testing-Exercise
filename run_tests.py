@@ -42,7 +42,11 @@ EXIT_OK, EXIT_TEST_FAILED, EXIT_CONFIG_ERROR, EXIT_STARTUP_ERROR = 0, 1, 2, 3
 
 def build_overrides(args: argparse.Namespace) -> dict:
     overrides: dict = {}
-    if any(v is not None for v in (args.count, args.duration, args.frequency)):
+    given = sum(v is not None for v in (args.count, args.duration, args.frequency))
+    if given == 1:
+        raise ConfigError("-n/--count, -d/--duration and -f/--frequency replace the configured sampling plan: "
+                          "give two of them (e.g. -n 50 -f 25), or none to use the plan from config")
+    if given:
         # CLI sampling options replace the whole triad, so they never conflict with config values.
         overrides.setdefault("testing", {})["sampling"] = {
             "measurements_count": args.count, "total_duration_seconds": args.duration,

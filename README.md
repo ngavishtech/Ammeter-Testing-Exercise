@@ -44,7 +44,7 @@ python main.py              # options: -n 5, -v (formula inputs), --seed 42, --c
 ### Test runs: sample, analyze, verdict, archive
 ```sh
 python run_tests.py run                          # every ammeter, plan from config.yaml
-python run_tests.py run -a entes -n 50 -f 25     # one ammeter, 50 readings at 25 Hz
+python run_tests.py run -a entes -n 50 -f 25     # one ammeter, 50 readings at 25 Hz (-n/-d/-f: give two)
 python run_tests.py run -d 10 -f 5 --seed 7      # 10 s at 5 Hz, reproducible readings
 python run_tests.py run --json                   # machine-readable output
 python run_tests.py run -a entes --faults corrupted_data   # error simulation (profiles in config)
@@ -87,7 +87,7 @@ with AmmeterTestFramework() as framework:
 ## Tests
 
 ```sh
-pytest -m smoke                 # < 2 s: is the build alive?
+pytest -m smoke                 # a few seconds: is the build alive?
 pytest -m "sanity and unit"     # targeted checks of one area
 pytest                          # full regression (about 60 s)
 pytest --alluredir=allure-results   # with Allure results
@@ -100,8 +100,8 @@ CI (`.github/workflows/ci.yml`) runs the smoke gate, then the regression matrix 
 
 ```text
 main.py                      quick check: start emulators, one reading each (PRE-2)
-run_tests.py                 CLI: run / list / show / compare / archive
-config/config.yaml           device contract, sampling plan, acceptance rules, archive settings
+run_tests.py                 CLI: run / scenarios / list / show / compare / plot / accuracy / archive
+config/config.yaml           device contract, sampling plan, acceptance rules, faults, scenarios, accuracy, archive
 Ammeters/                    emulators (existing infrastructure, minimally fixed) + wire client
 src/
   core/models.py             one result schema for every device
