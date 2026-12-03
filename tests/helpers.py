@@ -35,12 +35,12 @@ class FakeClock:
 
 
 class FakeAmmeter(Ammeter):
-    """Returns scripted readings. An Exception instance in the script is raised instead.
+    """Returns scripted readings. An exception instance in the script (including KeyboardInterrupt) is raised instead.
 
     ``cost_s`` advances the fake clock on every read, to simulate request latency.
     """
 
-    def __init__(self, script: Iterable[Union[float, Exception]], clock: Optional[FakeClock] = None,
+    def __init__(self, script: Iterable[Union[float, BaseException]], clock: Optional[FakeClock] = None,
                  cost_s: float = 0.0, name: str = "fake", expected_range=None):
         super().__init__(AmmeterSpec(name=name, host="127.0.0.1", port=0, command="X",
                                      expected_range=expected_range))
@@ -54,7 +54,7 @@ class FakeAmmeter(Ammeter):
         self.calls += 1
         if self._clock is not None:
             self._clock.advance(self._cost_s)
-        if isinstance(item, Exception):
+        if isinstance(item, BaseException):
             raise item
         return item
 

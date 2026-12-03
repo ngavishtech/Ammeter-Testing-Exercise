@@ -1,9 +1,12 @@
 testing:
   sampling:
-    # To be implemented in the sampling phase (SAM-1..3). Provide any two; the third is derived.
-    measurements_count: NULL
+    # Provide any two of the three; the third is derived. If all three are given they must agree
+    # (count = duration x frequency, +-1 sample). Maximum frequency: 1000 Hz.
+    measurements_count: 20
     total_duration_seconds: NULL
-    sampling_frequency_hz: NULL
+    sampling_frequency_hz: 10
+    overrun_policy: skip            # skip: slots overrun by a slow request are recorded as missed
+                                    # catch_up: read them immediately (may burst)
 
 # Device contract - single source of truth (matches README.md).
 #   expected_range: physical bounds of a valid reading, derived from each emulator's input ranges.
