@@ -1,0 +1,78 @@
+{
+  "run_id": "20261203T075129912Z_entes_5e3a909e",
+  "ammeter": "entes",
+  "status": "failed",
+  "checks": [
+    {
+      "name": "success_rate",
+      "passed": false,
+      "detail": "0.0% of 3 slots OK (min 95%); 3 connection, 0 protocol, 0 missed"
+    },
+    {
+      "name": "min_valid_samples",
+      "passed": false,
+      "detail": "0 valid readings (min 2)"
+    },
+    {
+      "name": "values_in_expected_range",
+      "passed": true,
+      "detail": "0 reading(s) outside [5.0, 200.0]"
+    }
+  ],
+  "summary": {
+    "unit": "A",
+    "statistics": {
+      "count": 0,
+      "mean": null,
+      "median": null,
+      "std": null,
+      "min": null,
+      "max": null,
+      "range": null,
+      "cv_pct": null,
+      "sem": null,
+      "ci95_low": null,
+      "ci95_high": null,
+      "p05": null,
+      "p25": null,
+      "p75": null,
+      "p95": null,
+      "iqr": null,
+      "outliers": null
+    },
+    "timing": {
+      "slots": 3,
+      "ok": 0,
+      "connection_errors": 3,
+      "protocol_errors": 0,
+      "missed": 0,
+      "success_rate": 0.0,
+      "planned_frequency_hz": 20.0,
+      "achieved_frequency_hz": 19.985970448325638,
+      "frequency_error_pct": 0.0701477583718102,
+      "elapsed_s": 0.10026448800000765,
+      "latency_mean_ms": 0.10457466666480286,
+      "latency_p95_ms": 0.11003090000087923,
+      "latency_max_ms": 0.11063600000227325,
+      "jitter_mean_ms": 0.04873533333882759,
+      "jitter_p95_ms": 0.0723210000049282,
+      "jitter_max_ms": 0.07240100000557859
+    },
+    "consistency": {
+      "drift_per_sample": null,
+      "drift_pct_of_mean": null,
+      "half_change_pct": null,
+      "control_low": null,
+      "control_high": null,
+      "out_of_control": null
+    },
+    "range": {
+      "expected": [
+        5.0,
+        200.0
+      ],
+      "out_of_range": 0,
+      "out_of_range_indexes": []
+    }
+  }
+}

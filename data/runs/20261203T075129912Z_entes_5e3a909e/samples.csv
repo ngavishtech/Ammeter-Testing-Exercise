@@ -1,0 +1,4 @@
+index,scheduled_s,started_s,latency_ms,value,status,error
+0,0.0,2.204000011829521e-06,0.10458499998833304,,connection_error,127.0.0.1:1 - [Errno 111] Connection refused
+1,0.05,0.05007160099999908,0.11063600000227325,,connection_error,127.0.0.1:1 - [Errno 111] Connection refused
+2,0.1,0.10007240100000558,0.0985030000038023,,connection_error,127.0.0.1:1 - [Errno 111] Connection refused
