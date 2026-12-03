@@ -105,3 +105,41 @@ def format_samples(run: RunResult) -> str:
     rows = [[str(s.index), fmt(s.scheduled_s, ".4f"), fmt(s.started_s, ".4f"), fmt(s.latency_ms, ".3f"),
              fmt(s.value, ".6g"), s.status.value, s.error or ""] for s in run.samples]
     return _table(header, rows)
+
+
+def format_accuracy(report) -> str:
+    """Accuracy assessment: precision, model conformance, reference bench, agreement, ranking."""
+    out = ["=== Accuracy assessment ===", "",
+           "Precision on real runs (ACC-4)"]
+    out.append(_table([("Ammeter", 9), ("n", 5), ("CV", 8), ("95% CI +-", 10), ("SEM", 11)],
+                      [[n, str(p["n"]), pct(p["cv_pct"]), pct(p["rel_ci95_half_width_pct"]), num(p["sem"])]
+                       for n, p in report.precision.items()]))
+    out.append("  Note: on emulators this spread is the emulated signal itself (inputs are random by design),")
+    out.append("  not instrument noise - instrument error is isolated by the reference bench below.")
+    out += ["", "Conformance to each device's theoretical model (ACC-1)"]
+    out.append(_table([("Ammeter", 9), ("Model mean", 11), ("Bias", 8), ("z", 7), ("Consistent", 10)],
+                      [[n, num(c["model_mean"]), pct(c["bias_pct"]), num(c["z"], 3),
+                        "-" if c["consistent"] is None else ("yes" if c["consistent"] else "NO")]
+                       for n, c in report.conformance.items()]))
+    s = report.settings
+    out += ["", f"Reference bench (ACC-2): levels {s['levels_pct_of_range']} % of range, "
+                f"{s['samples_per_level']} readings each, tolerance +-{s['tolerance_pct']:g} %"]
+    out.append(_table([("Ammeter", 9), ("Bias", 8), ("Noise SD", 9), ("RMSE", 8), ("Worst", 8),
+                       ("In tol.", 8), ("Fit gain", 9), ("Fit offset", 11)],
+                      [[n, pct(b["bias_pct"]), pct(b["sd_pct"]), pct(b["rmse_pct"]), pct(b["max_abs_error_pct"]),
+                        pct(b["within_tolerance_pct"]), pct(b["fitted_gain_error_pct"]), num(b["fitted_offset"], 3)]
+                       for n, b in report.bench.items()]))
+    out += ["", "Agreement between devices, reading / reference (Bland-Altman, ACC-1)"]
+    out.append(_table([("Pair", 22), ("Mean diff", 10), ("95% limits", 22), ("Within", 7)],
+                      [[pair, num(a["mean_difference"], 3), f"[{num(a['loa_low'], 3)}, {num(a['loa_high'], 3)}]",
+                        pct(a["within_limits_pct"])] for pair, a in report.agreement.items()]))
+    out += ["", f"Reliability ranking (ACC-3), weights {report.settings['weights']}"]
+    out.append(_table([("#", 3), ("Ammeter", 9), ("Score", 7), ("Lost: accuracy", 15), ("precision", 10),
+                       ("availability", 13), ("timing", 7)],
+                      [[str(r["rank"]), r["ammeter"], f"{r['score']:.1f}"] +
+                       [f"{r['penalty_points'][c]:.1f}" for c in ("accuracy", "precision", "availability", "timing")]
+                       for r in report.reliability]))
+    out.append("  Penalty points: share of 100 lost per criterion (accuracy = |bench bias|, precision = bench noise,")
+    out.append("  availability = failed slots in the real run, timing = jitter p95 in the real run).")
+    out += ["", f"Most reliable measurement method: {report.most_reliable}"]
+    return "\n".join(out)

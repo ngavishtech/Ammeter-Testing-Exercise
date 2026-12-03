@@ -154,3 +154,20 @@ scenarios:
     faults: outage
     tags: [resilience, negative]
     expect: [failed]
+
+# Accuracy assessment (ACC-1..4):  python run_tests.py accuracy
+accuracy:
+  # Theoretical mean of each emulator, from its input ranges (DOCUMENTATION.md 1.2): model conformance.
+  model_means: {greenlee: 0.3803, entes: 68.75, circutor: 0.03025}
+  reference:                        # simulated calibration bench: known currents, known device errors
+    levels_pct_of_range: [10, 50, 90]   # reference levels per device, % of its expected range
+    samples_per_level: 20
+    tolerance_pct: 2.0              # accuracy class: |error| <= 2 % of the reference
+    seed: 11
+    devices:                        # reading = I_ref * (1 + gain_error_pct/100) + offset + noise (noise_pct % of I_ref)
+      greenlee: {gain_error_pct: 0.5, offset: 0.0, noise_pct: 1.5}
+      entes:    {gain_error_pct: -2.5, offset: 0.0, noise_pct: 0.4}
+      circutor: {gain_error_pct: 0.0, offset: 0.0005, noise_pct: 0.8}
+  reliability_weights: {accuracy: 0.4, precision: 0.3, availability: 0.2, timing: 0.1}
+  # smallest material difference per criterion (accuracy/precision in %, availability in %, timing in ms)
+  materiality_floors: {accuracy: 0.5, precision: 0.5, availability: 1.0, timing: 5.0}
