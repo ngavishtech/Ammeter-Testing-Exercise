@@ -148,6 +148,8 @@ flowchart TB
 | D21 | **GitHub archive = `gh-pages` branch** (Allure report + `data/` archive + landing page) + **per-run Actions artifact** | External database or dashboard service | Free, versioned (every publication is a commit on the data branch) and viewable without tooling. Allure gives the single-run view and pass/fail and duration trends. The archive gives measurement trends, attached to Allure and shown on the landing page. |
 | D22 | **Device acceptance runs are pytest tests** | Separate reporting script | One mechanism yields Allure results, history, attachments and CI gating for both the framework's own tests and the device runs. |
 | D23 | **Python 3.11+ supported** | Claim 3.9+ | 3.9 and 3.10 are end-of-life. Only versions that CI actually tests are claimed. |
+| D24 | **Test isolation from the CI archive + tag-filtered publishing** | Trust every test to pass its own directory | Found in the first CI run: `AMMETER_RESULTS_DIR` (set for device runs) overrode the integration tests' temporary archive, so their runs were published. Two independent safeguards now prevent it. |
+| D25 | **Test failures become GitHub annotations** (conftest hook, no plugin) | Read raw logs | The failing test, file, line and message appear on the run and pull request, and through the public API. |
 
 ---
 
@@ -308,7 +310,8 @@ Each check reports pass/fail with an explanation, for example `100.0% of 20 slot
   - `compare` puts runs side by side with the % change against a baseline.
   - The same functions are available in Python (`ResultStore`) and on the command line.
 - **Archive layout:** `runs/<run_id>/{metadata.json, summary.json, samples.csv}` + `index.jsonl`. Writes are atomic (temp file + rename), corrupt index lines are skipped, and saving the same run twice is refused.
-- **Merging archives:** `merge_from()` / `run_tests.py archive --into DIR` copies only new runs. CI uses it to publish into the GitHub archive.
+- **Merging archives:** `merge_from()` / `run_tests.py archive --into DIR` copies only new runs, optionally only those with a given tag. CI publishes with `--tag acceptance`, so only device acceptance runs reach the GitHub archive, never runs created by the framework's own tests.
+- **Archive location precedence:** explicit `results_dir` argument (or CLI `--results-dir`) > environment variable `AMMETER_RESULTS_DIR` > `result_management.results_dir` in config. Tests that are not device runs remove the environment variables, so they always use their own temporary archive (D24).
 
 ### 5.7 GitHub archive, Allure report and trends
 ```mermaid
@@ -364,6 +367,8 @@ flowchart LR
 - **Fake clock:** used for scheduling logic. Real-clock timing tests use limits that environment variables can loosen for shared CI runners (`TIMING_MAX_FREQ_ERROR`, `TIMING_MAX_JITTER_P95_MS`).
 - **Ports and archives:** OS-assigned ports and temporary archives, so tests never collide.
 - **Timeouts:** a global `pytest-timeout`, so a hung socket fails the test instead of blocking CI.
+- **Archive isolation:** only device runs may write to the CI archive; every other test uses a temporary one (D24).
+- **Diagnosable CI:** on GitHub Actions each failure is emitted as an annotation with file, line and message (D25).
 
 ### 6.4 Coverage by requirement
 | Requirement | Main tests |
