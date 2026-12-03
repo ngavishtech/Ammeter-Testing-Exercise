@@ -55,11 +55,11 @@ def request_current_from_ammeter(port: int, command: bytes, host: str = DEFAULT_
     if not raw:
         raise AmmeterProtocolError(f"Empty response from {host}:{port} for command {command!r}")
     if raw.startswith("ERROR"):
-        raise AmmeterProtocolError(f"{host}:{port} rejected command {command!r}: {raw}")
+        raise AmmeterProtocolError(f"{host}:{port} rejected command {command!r}: {ascii(raw)}")
     try:
         value = float(raw)
     except ValueError as exc:
-        raise AmmeterProtocolError(f"Non-numeric response from {host}:{port}: {raw!r}") from exc
+        raise AmmeterProtocolError(f"Non-numeric response from {host}:{port}: {ascii(raw)}") from exc
     if not math.isfinite(value):
-        raise AmmeterProtocolError(f"Non-finite value from {host}:{port}: {raw!r}")
+        raise AmmeterProtocolError(f"Non-finite value from {host}:{port}: {ascii(raw)}")
     return value
