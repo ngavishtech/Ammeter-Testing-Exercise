@@ -1,2 +1,2 @@
-# Runtime dependencies (Python >= 3.9). Everything else uses the standard library.
+# Runtime dependencies (Python 3.11+; CI-tested on 3.11 and 3.13). Everything else is the standard library.
 pyyaml>=6.0,<7

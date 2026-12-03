@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ammeter Testing Framework - Results</title>
+<style>
+  :root { color-scheme: light dark; --muted: #6b7280; --ok: #15803d; --bad: #b91c1c; --warn: #b45309; }
+  body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0 auto; max-width: 1100px; padding: 24px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  h2 { font-size: 1.15rem; margin-top: 32px; }
+  p.lead { color: var(--muted); margin-top: 0; }
+  nav a { display: inline-block; margin: 8px 16px 0 0; font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid rgba(127,127,127,.25); white-space: nowrap; }
+  th { font-weight: 600; }
+  td.num { text-align: right; }
+  .passed { color: var(--ok); } .failed, .aborted { color: var(--bad); } .degraded { color: var(--warn); }
+  .muted { color: var(--muted); }
+  .scroll { overflow-x: auto; }
+</style>
+</head>
+<body>
+<h1>Ammeter Testing Framework</h1>
+<p class="lead">Published by CI on every push to <code>main</code> and nightly.</p>
+<nav>
+  <a href="allure/">Allure report (latest run, history trends)</a>
+  <a href="data/index.jsonl">Run archive index (JSONL)</a>
+</nav>
+
+<h2>Latest run per ammeter</h2>
+<div class="scroll"><table id="latest"><tbody><tr><td class="muted">Loading...</td></tr></tbody></table></div>
+
+<h2>Measurement trend (last 20 runs per ammeter)</h2>
+<div id="trends" class="scroll"><p class="muted">Loading...</p></div>
+
+<script>
+const fmt = v => (v === null || v === undefined) ? "-" : Number(v).toPrecision(6).replace(/\.?0+$/, "");
+const pct = v => (v === null || v === undefined) ? "-" : Number(v).toFixed(1) + "%";
+const cell = (v, cls = "num") => `<td class="${cls}">${v}</td>`;
+const files = id => `<a href="data/runs/${id}/summary.json">summary</a> · <a href="data/runs/${id}/samples.csv">samples</a> · <a href="data/runs/${id}/metadata.json">metadata</a>`;
+
+fetch("data/index.jsonl").then(r => r.ok ? r.text() : Promise.reject(r.status)).then(text => {
+  const runs = text.split("\n").filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } })
+                   .filter(Boolean).sort((a, b) => a.run_id.localeCompare(b.run_id));
+  const byAmmeter = {};
+  runs.forEach(r => (byAmmeter[r.ammeter] ||= []).push(r));
+
+  const head = "<tr><th>Ammeter</th><th>Status</th><th>Started (UTC)</th><th>OK</th><th>Mean</th><th>Median</th><th>Std</th><th>Min</th><th>Max</th><th>CV</th><th>Hz</th><th>Commit</th><th>Files</th></tr>";
+  const latest = Object.entries(byAmmeter).map(([name, list]) => {
+    const r = list[list.length - 1];
+    return `<tr><td>${name}</td><td class="${r.status}">${r.status}</td><td>${(r.started_at_utc || "").slice(0, 19)}</td>` +
+      cell(`${r.ok}/${r.samples}`) + cell(fmt(r.mean)) + cell(fmt(r.median)) + cell(fmt(r.std)) + cell(fmt(r.min)) +
+      cell(fmt(r.max)) + cell(pct(r.cv_pct)) + cell(fmt(r.achieved_frequency_hz)) + `<td>${r.git_commit || "-"}</td><td>${files(r.run_id)}</td></tr>`;
+  });
+  document.querySelector("#latest").innerHTML = head + latest.join("");
+
+  document.querySelector("#trends").innerHTML = Object.entries(byAmmeter).map(([name, list]) => {
+    const rows = list.slice(-20).reverse().map(r =>
+      `<tr><td>${r.run_id}</td><td class="${r.status}">${r.status}</td>` + cell(fmt(r.mean)) + cell(fmt(r.std)) +
+      cell(pct(r.cv_pct)) + cell(pct(r.success_rate === null ? null : r.success_rate * 100)) + `<td>${r.ci_run || "-"}</td></tr>`);
+    return `<h3>${name}</h3><table><tr><th>Run ID</th><th>Status</th><th>Mean</th><th>Std</th><th>CV</th><th>Success</th><th>CI run</th></tr>${rows.join("")}</table>`;
+  }).join("");
+}).catch(() => {
+  document.querySelector("#latest").innerHTML = "<tr><td class='muted'>No archive published yet.</td></tr>";
+  document.querySelector("#trends").innerHTML = "";
+});
+</script>
+</body>
+</html>
