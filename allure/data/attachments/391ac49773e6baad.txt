@@ -1,6 +1,0 @@
-Run ID                                   Status          Mean         Std      CV  Success
-20261203T075122043Z_entes_4b7fa826       passed       62.2922      45.229   72.6%     100%
-20261203T075559205Z_entes_237c535d       passed       68.1185     31.6538   46.5%     100%
-20261203T075956981Z_entes_52456931       passed       68.8354     42.3684   61.6%     100%  <- this run
-
-Historical mean of run means: 65.2054 (std 4.11985, 2 runs); this run: 68.8354

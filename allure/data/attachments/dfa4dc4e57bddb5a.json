@@ -1,0 +1,74 @@
+{
+  "status": "passed",
+  "checks": [
+    {
+      "name": "success_rate",
+      "passed": true,
+      "detail": "100.0% of 20 slots OK (min 95%); 0 connection, 0 protocol, 0 missed"
+    },
+    {
+      "name": "min_valid_samples",
+      "passed": true,
+      "detail": "20 valid readings (min 2)"
+    },
+    {
+      "name": "values_in_expected_range",
+      "passed": true,
+      "detail": "0 reading(s) outside [0.001, 0.1]"
+    }
+  ],
+  "unit": "A",
+  "statistics": {
+    "count": 20,
+    "mean": 0.029434027179638323,
+    "median": 0.027134904717795755,
+    "std": 0.015024947003947284,
+    "min": 0.009246747107691104,
+    "max": 0.06301061167208101,
+    "range": 0.053763864564389904,
+    "cv_pct": 51.046181727864756,
+    "sem": 0.0033596802859157926,
+    "ci95_low": 0.022402216341216568,
+    "ci95_high": 0.036465838018060075,
+    "p05": 0.011050698062077762,
+    "p25": 0.018544616682402572,
+    "p75": 0.03942387795652108,
+    "p95": 0.05857858590797166,
+    "iqr": 0.02087926127411851,
+    "outliers": 0
+  },
+  "timing": {
+    "slots": 20,
+    "ok": 20,
+    "connection_errors": 0,
+    "protocol_errors": 0,
+    "missed": 0,
+    "success_rate": 1.0,
+    "planned_frequency_hz": 10.0,
+    "achieved_frequency_hz": 9.999985278969044,
+    "frequency_error_pct": 0.0001472103095601085,
+    "elapsed_s": 1.9004885630000103,
+    "latency_mean_ms": 0.3761819000004607,
+    "latency_p95_ms": 0.6232937000056893,
+    "latency_max_ms": 0.6530800000064119,
+    "jitter_mean_ms": 0.004416250004564415,
+    "jitter_p95_ms": 0.005198150005740479,
+    "jitter_max_ms": 0.008450000004239788
+  },
+  "consistency": {
+    "drift_per_sample": 0.00040558547981482673,
+    "drift_pct_of_mean": 26.18100496221801,
+    "half_change_pct": 25.368284497221268,
+    "control_low": -0.015640813832203528,
+    "control_high": 0.07450886819148017,
+    "out_of_control": 0
+  },
+  "range": {
+    "expected": [
+      0.001,
+      0.1
+    ],
+    "out_of_range": 0,
+    "out_of_range_indexes": []
+  }
+}
