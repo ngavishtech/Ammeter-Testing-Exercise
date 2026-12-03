@@ -46,6 +46,8 @@ python run_tests.py run -a entes -n 50 -f 25     # one ammeter, 50 readings at 2
 python run_tests.py run -d 10 -f 5 --seed 7      # 10 s at 5 Hz, reproducible readings
 python run_tests.py run --json                   # machine-readable output
 python run_tests.py run -a entes --faults corrupted_data   # error simulation (profiles in config)
+python run_tests.py scenarios                    # test scenarios defined in config
+python run_tests.py run --scenario resilience_outage   # run one (negative tests expect 'failed')
 python run_tests.py list [-a entes] [--status failed]
 python run_tests.py show RUN_ID [--samples]
 python run_tests.py compare RUN_ID RUN_ID ...    # first run is the baseline
@@ -73,6 +75,7 @@ with AmmeterTestFramework() as framework:
 - `ammeters`: the device contract (host, port, command, unit, expected range). A new device type is a new entry here.
 - `emulators`, `client`: autostart, timeouts, retries, seed.
 - `error_simulation`: fault profiles (timeouts, resets, drops, garbage, NaN, spikes, outages, delays) and which ammeter gets which.
+- `scenarios`: named test scenarios (devices, plan, acceptance, faults, tags, expected verdict). A new test is a new entry here.
 - `result_management`: archive directory (environment variable `AMMETER_RESULTS_DIR` overrides it), tags.
 
 ## Tests
@@ -80,7 +83,7 @@ with AmmeterTestFramework() as framework:
 ```sh
 pytest -m smoke                 # < 2 s: is the build alive?
 pytest -m "sanity and unit"     # targeted checks of one area
-pytest                          # full regression (about 40 s)
+pytest                          # full regression (about 65 s)
 pytest --alluredir=allure-results   # with Allure results
 ```
 Layers: `unit` (pure logic, fake clock), `component` (real sockets, OS-assigned ports), `integration` (framework and CLIs as subprocesses), `device` (archived acceptance runs per ammeter).
@@ -104,6 +107,7 @@ src/
   storage/                   run archive (run ID, metadata, index, compare, merge)
   reporting/console.py       run report, summary table, list, comparison
   testing/test_framework.py  AmmeterTestFramework (the unified testing interface)
+  testing/scenarios.py       configuration-driven test scenarios
 tests/                       unit / component / integration / device + fixtures
 sample_results/              a seeded session: archived runs and console output
 .github/                     CI workflow and the GitHub Pages landing page

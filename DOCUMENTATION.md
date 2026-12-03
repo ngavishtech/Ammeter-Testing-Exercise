@@ -6,7 +6,7 @@ This document records what was built, what was fixed, and **why**: the conceptua
 |---|---|---|
 | 1 | Make the system work (PRE-2), minimize dependencies (PRE-3), harden the emulator infrastructure | ✅ Done (tag `phase-1`) |
 | 2 | Problem statement 1–4: unified API and reporting, sampling, analysis, result management; test suite; CI with Allure and a GitHub archive | ✅ Done |
-| 3 | Bonus challenges: error simulation ✅, configuration-driven scenarios, visualization, accuracy assessment | 🟡 In progress |
+| 3 | Bonus challenges: error simulation ✅, configuration-driven scenarios ✅, visualization, accuracy assessment | 🟡 In progress |
 
 **Conventions.** Requirement IDs refer to `Exam/ammeter-test-specification.md`:
 - `PRE-1..3`: Before You Start.
@@ -181,6 +181,7 @@ flowchart TB
 | D26 | **Precise sleep (chunked sleep + final spin) in the real clock** | Plain `time.sleep`; full busy-wait | Plain sleep oversleeps by tens of ms on macOS (timer coalescing). A full busy-wait burns a CPU core. 1 ms chunks keep every OS timer short, so it can't be delayed much, at 3–5 % CPU while waiting. |
 | D27 | **CI hygiene gate: no action may run on a deprecated Node.js runtime** | Fix warnings when noticed | GitHub only warns about deprecated runtimes (`upload-artifact@v5` still ran on node20). A smoke-gate script reads each action's `action.yml` and fails CI, so runs stay warning-free. |
 | D28 | **Error simulation as a fault-injecting TCP proxy** with named, seeded profiles that count what they inject | Faulty emulator subclasses; mocking the client | Faults travel the real network path through every layer, the emulators stay untouched (CON-1), the proxy works in front of real hardware, and injected counts make the framework's handling provable. |
+| D29 | **Test scenarios as config, with expected verdicts** | Test cases in code; CLI recipes in docs | A reviewer reads the test definitions without reading code; adding a test is a config change; `expect` makes negative tests first-class; device tests and the published acceptance run are generated from the same definitions. |
 
 ---
 
@@ -418,6 +419,44 @@ Faults      profile 'corrupted_data' injected: drop 3, error 4, nan 1 (32 reques
   [FAIL] success_rate: 80.0% of 40 slots OK (min 95%); 0 connection, 8 protocol, 0 missed
 ```
 
+### 6.2 Configuration-driven testing (BON-3)
+**Before Phase 3**, config already drove the devices, sampling plan, acceptance rules, faults and archive, but a *test* was still assembled from CLI flags. **Now a test is a config artifact:** `scenarios` in `config.yaml` define complete, reviewable test cases with no code.
+
+| Key | Meaning |
+|---|---|
+| `description` | what the scenario proves |
+| `ammeters` | `[all]` or a list of devices |
+| `sampling` | any two of count / duration / frequency (replaces the base plan) |
+| `acceptance`, `client` | merged over the base configuration (e.g. stricter timing, no retries) |
+| `faults` | an `error_simulation` profile applied to the scenario's devices |
+| `tags` | stored with every run (plus `scenario:<name>`) |
+| `expect` | the verdicts that count as success; `[failed]` makes a **negative test** |
+| `ci` | whether CI runs it as a device test |
+
+**Scenarios shipped:**
+
+| Scenario | Proves | Expect |
+|---|---|---|
+| `smoke` | every device is alive (5 readings each) | passed / degraded |
+| `acceptance` | standard run per device, published to the archive | passed / degraded |
+| `precision_timing` | 50 Hz with frequency error ≤ 5 % and jitter p95 ≤ 25 ms | passed / degraded |
+| `soak` | 60 s stability run (manual / lab, `ci: false`) | passed / degraded |
+| `resilience_network` | with one retry, transient network faults are absorbed | passed / degraded |
+| `resilience_corrupted_data` | corrupted replies are detected | **failed** |
+| `resilience_spikes` | spikes fail the range check on narrow-range devices | **failed** |
+| `resilience_outage` | an outage window is detected | **failed** |
+
+**Running them:**
+- `python run_tests.py scenarios` lists them.
+- `python run_tests.py run --scenario NAME` runs one. Exit code 0 means every run ended with an expected verdict, so a negative scenario exits 0 when the framework *correctly fails* the run.
+- Explicit CLI options apply on top of the scenario. `--faults` *replaces* the scenario's fault assignment, a precedence bug that the CLI tests caught.
+
+**Single source of truth:**
+- The Allure device tests are **generated from config:** one test per scenario with `ci: true`, so adding a scenario adds a test.
+- The published acceptance runs read their plan, rules and tags from the `acceptance` scenario. Config is the only definition of what "acceptance" means.
+
+**Why `expect`:** a test framework must also prove that it *detects* bad devices. Without negative tests, a framework that passed everything would look perfect. `resilience_network` also showed the framework's honesty: the proxy injected 3 resets, one retry absorbed all of them, and the run reports 30/30 OK while the `Faults` line shows what happened underneath.
+
 ---
 
 ## 7. Test Strategy and Suite
@@ -430,17 +469,17 @@ Faults      profile 'corrupted_data' injected: drop 3, error 4, nan 1 (32 reques
 
 | Layer (marker) | What it exercises | Technique | Tests |
 |---|---|---|---|
-| `unit` | Pure logic: specs, plan resolution, sampler, clock, statistics, verdict, archive, reports, emulator formulas, fault profiles, CI hygiene | Fake clock, fake ammeter, temp directories | 139 |
+| `unit` | Pure logic: specs, plan resolution, sampler, clock, statistics, verdict, archive, reports, emulator formulas, fault profiles, scenarios, CI hygiene | Fake clock, fake ammeter, temp directories | 152 |
 | `component` | Real sockets: protocol, Phase 1 regressions, unified API, real-clock timing, fault proxy | Emulators on OS-assigned ports (parallel-safe) | 42 |
-| `integration` | Framework end to end; `main.py` and `run_tests.py` as subprocesses | Isolated configs (port 0, temp archive) | 21 |
-| `device` | Archived acceptance runs per ammeter + cross-device summary; error-simulation runs per fault profile | Allure attachments, archive trends, injected-vs-observed checks | 10 |
-| **total** | | | **212** (≈ 40 s locally) |
+| `integration` | Framework end to end; `main.py` and `run_tests.py` as subprocesses | Isolated configs (port 0, temp archive) | 25 |
+| `device` | Archived acceptance runs per ammeter + cross-device summary; error-simulation runs per fault profile; one test per config scenario | Allure attachments, archive trends, injected-vs-observed checks | 16 |
+| **total** | | | **235** (≈ 65 s locally; the matrix jobs skip `device`) |
 
 | Suite | Purpose | Contents | Runtime | When |
 |---|---|---|---|---|
-| **Smoke** (`-m smoke`) | Is the build alive and wired? Broad and shallow. | Config loads; every device answers through the unified API; one run per device returns the full schema; `main.py` works (including on a cp1252 console); core statistics; archive round trip; transparent fault proxy | 26 tests, ≈ 1 s | Every push and PR; gates everything else |
-| **Sanity** (`-m sanity`, combine with an area marker) | Does the changed area work correctly? Narrow and deep. | Plan conflicts, drift-free scheduling, failure recording, verdict rules, run-ID uniqueness, comparison, CLI run/list/show/compare, unreachable device, every fault type and profile | 29 tests | After a change to a specific area |
-| **Regression** (all) | Did anything that used to work break, on any platform? | Everything, including every Phase 1 fix and the statistical fidelity of each emulator | 212 tests | CI on every push (3 OS × 2 Python versions), nightly |
+| **Smoke** (`-m smoke`) | Is the build alive and wired? Broad and shallow. | Config loads; every device answers through the unified API; one run per device returns the full schema; `main.py` works (including on a cp1252 console); core statistics; archive round trip; transparent fault proxy, valid scenarios | 27 tests, ≈ 1 s | Every push and PR; gates everything else |
+| **Sanity** (`-m sanity`, combine with an area marker) | Does the changed area work correctly? Narrow and deep. | Plan conflicts, drift-free scheduling, failure recording, verdict rules, run-ID uniqueness, comparison, CLI run/list/show/compare, unreachable device, every fault type and profile, negative scenarios | 31 tests | After a change to a specific area |
+| **Regression** (all) | Did anything that used to work break, on any platform? | Everything, including every Phase 1 fix and the statistical fidelity of each emulator | 235 tests | CI on every push (3 OS × 2 Python versions), nightly |
 
 ### 7.3 Determinism and flakiness policy
 - **Seeds:** used for value assertions (B7 made this possible).
@@ -554,7 +593,7 @@ EntesAmmeter: Cannot listen on 127.0.0.1:5001 - [WinError 10048] ...            
 | EVA-1..5 | Quality, flexibility, error handling, reporting, extensibility | ✅ | §2, §5, §6, §7 |
 | BON-1 | Error simulation | ✅ | §6.1 |
 | BON-2 | Advanced visualization | 🟡 | Allure report and trend tables; plots in Phase 3 |
-| BON-3 | Configuration-driven testing | ✅ | `config.yaml` drives devices, plan, acceptance, archive; CLI overrides |
+| BON-3 | Configuration-driven testing | ✅ | §6.2: config drives devices, plan, acceptance, faults, archive and named test scenarios with expected verdicts |
 | DEL-1 | Python implementation | ✅ | |
 | DEL-2 | README with usage | ✅ | |
 | DEL-3 | Sample test results | ✅ | `sample_results/` + published archive |
