@@ -48,6 +48,11 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
         python: ["3.11", "3.13"]
+        exclude:
+          # macOS runners are scarce (GitHub queues them under load): one macOS job, on the newest
+          # Python. 3.11 stays covered on Linux and Windows.
+          - os: macos-latest
+            python: "3.11"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

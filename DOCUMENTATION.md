@@ -186,6 +186,7 @@ flowchart TB
 | D30 | **Charts as small multiples with entity colors from a validated palette; matplotlib as an optional extra** | seaborn/plotly; charts always on; dual-axis panels | One mature library, already the standard; static PNGs work in Allure, the archive and Pages; optional, so the core stays one dependency (CON-2). Validated colors and the no-dual-axis rule keep the charts honest and readable. |
 | D31 | **Versioned Allure reports (`/reports/<build>/`, newest 20) + `/allure/` as latest; build number in asset URLs** | Overwrite one report; rely on browser cache expiry | Found in review: Allure gives results new IDs on every generation, so links into a regenerated report returned 404, and cached chart images showed the previous publication. Versioned reports keep every link valid; versioned asset URLs make each publication visible immediately. |
 | D32 | **Accuracy = reference bench (errors in % of a known current) + real runs; reliability = weighted score with materiality floors** | Compare raw readings across devices; rank by real-run CV; plain min-max scoring | The devices share no truth and their ranges don't overlap, so only a known reference gives accuracy, and only % errors compare across devices. Emulator CV is signal spread, not instrument noise. Floors keep the ranking stable against immaterial differences. |
+| D33 | **macOS tested on one Python version (3.13)** | Full 3 × 2 matrix | GitHub queues macOS runners under load; a job waited over 5 minutes for a runner and had to be cancelled. One macOS job halves that exposure while every OS and every supported Python version is still tested. |
 
 ---
 
@@ -257,7 +258,7 @@ Each row was reproduced before the fix and is now covered by an automated regres
 | pytest-timeout | 2.4.0 | development |
 | allure-pytest | 2.16.2 (+ allure-python-commons, attrs, pluggy, iniconfig, packaging, colorama, Pygments as dependencies) | development |
 
-Environment: Python 3.12.4, Windows 11, isolated venv. Supported: Python 3.11+ (CI: 3.11 and 3.13 on Windows, Linux and macOS). The Allure command-line tool (Java) runs only in CI.
+Environment: Python 3.12.4, Windows 11, isolated venv. Supported: Python 3.11+ (CI: 3.11 and 3.13 on Windows and Linux, 3.13 on macOS). The Allure command-line tool (Java) runs only in CI.
 
 ---
 
@@ -532,7 +533,7 @@ Faults      profile 'corrupted_data' injected: drop 3, error 4, nan 1 (32 reques
 |---|---|---|---|---|
 | **Smoke** (`-m smoke`) | Is the build alive and wired? Broad and shallow. | Config loads; every device answers through the unified API; one run per device returns the full schema; `main.py` works (including on a cp1252 console); core statistics; archive round trip; transparent fault proxy, valid scenarios, run chart renders, noise-free bench recovery | 29 tests, ≈ 1 s | Every push and PR; gates everything else |
 | **Sanity** (`-m sanity`, combine with an area marker) | Does the changed area work correctly? Narrow and deep. | Plan conflicts, drift-free scheduling, failure recording, verdict rules, run-ID uniqueness, comparison, CLI run/list/show/compare, unreachable device, every fault type and profile, negative scenarios, chart markers, accuracy method and ranking | 40 tests | After a change to a specific area |
-| **Regression** (all) | Did anything that used to work break, on any platform? | Everything, including every Phase 1 fix and the statistical fidelity of each emulator | 269 tests | CI on every push (3 OS × 2 Python versions), nightly |
+| **Regression** (all) | Did anything that used to work break, on any platform? | Everything, including every Phase 1 fix and the statistical fidelity of each emulator | 269 tests | CI on every push (Windows, Linux × Python 3.11 / 3.13; macOS × 3.13), nightly |
 
 ### 7.3 Determinism and flakiness policy
 - **Seeds:** used for value assertions (B7 made this possible).

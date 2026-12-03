@@ -10,7 +10,7 @@ A testing framework for current measurement with three ammeter types (Greenlee, 
 
 ## Requirements
 
-- Python 3.11 or newer (developed on 3.12.4; CI tests 3.11 and 3.13 on Windows, Linux and macOS)
+- Python 3.11 or newer (developed on 3.12.4; CI tests 3.11 and 3.13 on Windows and Linux, 3.13 on macOS)
 - Runtime: **PyYAML only**. Everything else is the standard library. Charts optionally use matplotlib.
 
 ### Libraries installed
@@ -94,7 +94,7 @@ pytest --alluredir=allure-results   # with Allure results
 ```
 Layers: `unit` (pure logic, fake clock), `component` (real sockets, OS-assigned ports), `integration` (framework and CLIs as subprocesses), `device` (archived acceptance runs per ammeter).
 
-CI (`.github/workflows/ci.yml`) runs the smoke gate, then the regression matrix (3 OS × 2 Python versions) and the report job. The report job runs the device acceptance tests, generates the Allure report with history, uploads the run artifacts, and publishes the report and run archive to the `gh-pages` branch.
+CI (`.github/workflows/ci.yml`) runs the smoke gate, then the regression matrix (Windows and Linux × Python 3.11 / 3.13, macOS × 3.13) and the report job. The report job runs the device acceptance tests, generates the Allure report with history, uploads the run artifacts, and publishes the report and run archive to the `gh-pages` branch.
 
 ## Project Structure
 
