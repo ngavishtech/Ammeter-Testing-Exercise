@@ -1,0 +1,6 @@
+WARNING  src.sampling.sampler:sampler.py:88 entes slot 3: 127.0.0.1:51311 rejected command b'MEASURE_ENTES -get_data': 'ERROR: simulated fault'
+WARNING  src.sampling.sampler:sampler.py:88 entes slot 4: Empty response from 127.0.0.1:51311 for command b'MEASURE_ENTES -get_data'
+WARNING  src.sampling.sampler:sampler.py:88 entes slot 5: 127.0.0.1:51311 rejected command b'MEASURE_ENTES -get_data': 'ERROR: simulated fault'
+WARNING  src.sampling.sampler:sampler.py:88 entes slot 7: Non-finite value from 127.0.0.1:51311: 'nan'
+WARNING  src.sampling.sampler:sampler.py:88 entes slot 17: 127.0.0.1:51311 rejected command b'MEASURE_ENTES -get_data': 'ERROR: simulated fault'
+WARNING  src.sampling.sampler:sampler.py:88 entes slot 28: Empty response from 127.0.0.1:51311 for command b'MEASURE_ENTES -get_data'

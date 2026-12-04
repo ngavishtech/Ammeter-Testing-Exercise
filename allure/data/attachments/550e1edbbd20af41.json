@@ -1,0 +1,74 @@
+{
+  "status": "passed",
+  "checks": [
+    {
+      "name": "success_rate",
+      "passed": true,
+      "detail": "100.0% of 20 slots OK (min 95%); 0 connection, 0 protocol, 0 missed"
+    },
+    {
+      "name": "min_valid_samples",
+      "passed": true,
+      "detail": "20 valid readings (min 2)"
+    },
+    {
+      "name": "values_in_expected_range",
+      "passed": true,
+      "detail": "0 reading(s) outside [0.001, 0.1]"
+    }
+  ],
+  "unit": "A",
+  "statistics": {
+    "count": 20,
+    "mean": 0.03180218239913013,
+    "median": 0.028678561291010297,
+    "std": 0.014460607217167432,
+    "min": 0.010368527104365144,
+    "max": 0.05799800208455337,
+    "range": 0.04762947498018823,
+    "cv_pct": 45.47048701149191,
+    "sem": 0.003233490073351044,
+    "ci95_low": 0.025034487675606395,
+    "ci95_high": 0.03856987712265386,
+    "p05": 0.012292797520932052,
+    "p25": 0.019979539479174344,
+    "p75": 0.04377280710153535,
+    "p95": 0.057229298459727886,
+    "iqr": 0.02379326762236101,
+    "outliers": 0
+  },
+  "timing": {
+    "slots": 20,
+    "ok": 20,
+    "connection_errors": 0,
+    "protocol_errors": 0,
+    "missed": 0,
+    "success_rate": 1.0,
+    "planned_frequency_hz": 10.0,
+    "achieved_frequency_hz": 9.999996405264477,
+    "frequency_error_pct": 3.594735522582937e-05,
+    "elapsed_s": 1.900469208000004,
+    "latency_mean_ms": 0.46876125000068214,
+    "latency_p95_ms": 0.6909327500025597,
+    "latency_max_ms": 0.7371550000030425,
+    "jitter_mean_ms": 0.003049650001625548,
+    "jitter_p95_ms": 0.004898400003654213,
+    "jitter_max_ms": 0.005096000003840251
+  },
+  "consistency": {
+    "drift_per_sample": 0.00017610420934653032,
+    "drift_pct_of_mean": 10.521227554734097,
+    "half_change_pct": 14.821626974252734,
+    "control_low": -0.011579639252372168,
+    "control_high": 0.07518400405063243,
+    "out_of_control": 0
+  },
+  "range": {
+    "expected": [
+      0.001,
+      0.1
+    ],
+    "out_of_range": 0,
+    "out_of_range_indexes": []
+  }
+}
