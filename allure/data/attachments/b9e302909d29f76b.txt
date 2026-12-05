@@ -1,0 +1,23 @@
+Run ID                                   Status          Mean         Std      CV  Success
+20261203T075123948Z_circutor_230c9fcb    passed     0.0290288   0.0165483     57%     100%
+20261203T075601110Z_circutor_5fddf3d4    passed     0.0269944   0.0134943     50%     100%
+20261203T075958886Z_circutor_2f73a21b    passed     0.0238377    0.012909   54.2%     100%
+20261203T080241908Z_circutor_d8eb98a3    passed      0.029434   0.0150249     51%     100%
+20261203T080540432Z_circutor_060cb5d1    passed     0.0303826   0.0146592   48.2%     100%
+20261203T084745065Z_circutor_a8df2cad    passed     0.0280812   0.0155335   55.3%     100%
+20261203T085002162Z_circutor_9f30debb    passed     0.0251105    0.013202   52.6%     100%
+20261203T085554357Z_circutor_ad91dacb    passed     0.0293848   0.0173131   58.9%     100%
+20261203T090818048Z_circutor_417e7df4    passed     0.0285872   0.0144685   50.6%     100%
+20261203T093757430Z_circutor_c9729ca2    passed     0.0286983   0.0148138   51.6%     100%
+20261203T093852519Z_circutor_663735bb    passed     0.0305568   0.0146675     48%     100%
+20261203T094934966Z_circutor_5db54202    passed     0.0284077    0.013263   46.7%     100%
+20261203T095909350Z_circutor_4ee93476    passed     0.0372949   0.0166897   44.8%     100%
+20261203T115652923Z_circutor_107fdae5    passed     0.0348427   0.0127194   36.5%     100%
+20261203T121144490Z_circutor_c227b83c    passed      0.027145   0.0180063   66.3%     100%
+20261203T121818954Z_circutor_d152e9e0    passed     0.0303567   0.0179255     59%     100%
+20261203T134827659Z_circutor_704b8420    passed     0.0315175    0.014416   45.7%     100%
+20261203T141134492Z_circutor_482ed815    passed     0.0306694   0.0145829   47.5%     100%
+20261204T134526748Z_circutor_c4ce0ec7    passed     0.0318022   0.0144606   45.5%     100%
+20261205T111805034Z_circutor_84c035a4    passed      0.026788   0.0150875   56.3%     100%  <- this run
+
+Historical mean of run means: 0.0295859 (std 0.00307867, 19 runs); this run: 0.026788

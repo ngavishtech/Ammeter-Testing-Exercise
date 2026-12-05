@@ -1,0 +1,74 @@
+{
+  "status": "passed",
+  "checks": [
+    {
+      "name": "success_rate",
+      "passed": true,
+      "detail": "100.0% of 20 slots OK (min 95%); 0 connection, 0 protocol, 0 missed"
+    },
+    {
+      "name": "min_valid_samples",
+      "passed": true,
+      "detail": "20 valid readings (min 2)"
+    },
+    {
+      "name": "values_in_expected_range",
+      "passed": true,
+      "detail": "0 reading(s) outside [0.01, 100.0]"
+    }
+  ],
+  "unit": "A",
+  "statistics": {
+    "count": 20,
+    "mean": 0.3589318581971253,
+    "median": 0.0762498200044254,
+    "std": 0.8269365955326973,
+    "min": 0.018042442542410768,
+    "max": 3.5622666573854747,
+    "range": 3.544224214843064,
+    "cv_pct": 230.38818556990387,
+    "sem": 0.184908644069336,
+    "ci95_low": -0.02808193383999491,
+    "ci95_high": 0.7459456502342455,
+    "p05": 0.023189055472826132,
+    "p25": 0.05005579039024019,
+    "p75": 0.1282487394964968,
+    "p95": 1.3762900264092277,
+    "iqr": 0.0781929491062566,
+    "outliers": 3
+  },
+  "timing": {
+    "slots": 20,
+    "ok": 20,
+    "connection_errors": 0,
+    "protocol_errors": 0,
+    "missed": 0,
+    "success_rate": 1.0,
+    "planned_frequency_hz": 10.0,
+    "achieved_frequency_hz": 9.999989673694888,
+    "frequency_error_pct": 0.00010326305112329238,
+    "elapsed_s": 1.9003781669999995,
+    "latency_mean_ms": 0.35974550000048566,
+    "latency_p95_ms": 0.39358554999822104,
+    "latency_max_ms": 0.3942609999967317,
+    "jitter_mean_ms": 0.003745149996643715,
+    "jitter_p95_ms": 0.004486699997316435,
+    "jitter_max_ms": 0.0053169999986724115
+  },
+  "consistency": {
+    "drift_per_sample": 0.009662714131517725,
+    "drift_pct_of_mean": 51.14942134727096,
+    "half_change_pct": 41.35735151339905,
+    "control_low": -2.1218779284009663,
+    "control_high": 2.8397416447952173,
+    "out_of_control": 1
+  },
+  "range": {
+    "expected": [
+      0.01,
+      100.0
+    ],
+    "out_of_range": 0,
+    "out_of_range_indexes": []
+  }
+}
