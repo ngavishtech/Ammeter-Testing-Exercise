@@ -1,0 +1,11 @@
+=== circutor | 20261206T110303770Z_circutor_6ca8cd86 | FAILED ===
+Plan        30 readings @ 20 Hz (1.5 s), overrun policy: skip
+Collection  30/30 ok (100.0%), 0 connection / 0 protocol errors, 0 missed
+Timing      achieved 20 Hz | jitter p95 0.004 ms | latency mean 0.835 ms
+Statistics  mean 0.326253 | median 0.0402291 | std 0.670041 | min 0.00584883 | max 2.37167 [A]
+Precision   CV 205.4% | 95% CI [0.0760836, 0.576423] | p05 0.014809 | p95 2.06483 | IQR 0.0369673 | outliers 6
+Consistency drift -116.6% | half-to-half -70.1% | out of control 1
+Faults      profile 'spikes' injected: spike 6 (24 requests untouched)
+  [PASS] success_rate: 100.0% of 30 slots OK (min 95%); 0 connection, 0 protocol, 0 missed
+  [PASS] min_valid_samples: 30 valid readings (min 2)
+  [FAIL] values_in_expected_range: 6 reading(s) outside [0.001, 0.1]

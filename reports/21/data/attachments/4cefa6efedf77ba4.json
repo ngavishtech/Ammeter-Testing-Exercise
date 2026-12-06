@@ -1,0 +1,26 @@
+{
+  "profile": "corrupted_data",
+  "settings": {
+    "delay_ms": 0.0,
+    "delay_jitter_ms": 0.0,
+    "timeout_rate": 0.0,
+    "reset_rate": 0.0,
+    "drop_rate": 0.1,
+    "error_rate": 0.1,
+    "garbage_rate": 0.1,
+    "nan_rate": 0.1,
+    "spike_rate": 0.0,
+    "spike_factor": 10.0,
+    "outage_after": null,
+    "outage_length": 0,
+    "hold_s": 10.0
+  },
+  "upstream_port": 39289,
+  "injected": {
+    "drop": 1,
+    "error": 1,
+    "garbage": 2,
+    "nan": 4,
+    "none": 22
+  }
+}

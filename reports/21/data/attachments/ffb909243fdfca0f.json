@@ -1,0 +1,74 @@
+{
+  "status": "passed",
+  "checks": [
+    {
+      "name": "success_rate",
+      "passed": true,
+      "detail": "100.0% of 20 slots OK (min 95%); 0 connection, 0 protocol, 0 missed"
+    },
+    {
+      "name": "min_valid_samples",
+      "passed": true,
+      "detail": "20 valid readings (min 2)"
+    },
+    {
+      "name": "values_in_expected_range",
+      "passed": true,
+      "detail": "0 reading(s) outside [0.001, 0.1]"
+    }
+  ],
+  "unit": "A",
+  "statistics": {
+    "count": 20,
+    "mean": 0.03121047845755475,
+    "median": 0.032038673462494754,
+    "std": 0.015490646432185505,
+    "min": 0.0076176981898149814,
+    "max": 0.06926314981051317,
+    "range": 0.061645451620698184,
+    "cv_pct": 49.632838705924634,
+    "sem": 0.0034638138437781373,
+    "ci95_low": 0.02396071608252711,
+    "ci95_high": 0.03846024083258239,
+    "p05": 0.007973328147508733,
+    "p25": 0.02230915181919455,
+    "p75": 0.03719726626624721,
+    "p95": 0.05518048069847637,
+    "iqr": 0.014888114447052663,
+    "outliers": 1
+  },
+  "timing": {
+    "slots": 20,
+    "ok": 20,
+    "connection_errors": 0,
+    "protocol_errors": 0,
+    "missed": 0,
+    "success_rate": 1.0,
+    "planned_frequency_hz": 10.0,
+    "achieved_frequency_hz": 9.999994200003341,
+    "frequency_error_pct": 5.7999966589505896e-05,
+    "elapsed_s": 1.9004646409999992,
+    "latency_mean_ms": 0.36838729999999487,
+    "latency_p95_ms": 0.4498291000022192,
+    "latency_max_ms": 0.4543720000000917,
+    "jitter_mean_ms": 0.0028053500016625432,
+    "jitter_p95_ms": 0.00355805000000764,
+    "jitter_max_ms": 0.0036350000029994334
+  },
+  "consistency": {
+    "drift_per_sample": -0.00047821653770678627,
+    "drift_pct_of_mean": -29.112383614322873,
+    "half_change_pct": -8.585926239782186,
+    "control_low": -0.015261460839001761,
+    "control_high": 0.07768241775411126,
+    "out_of_control": 0
+  },
+  "range": {
+    "expected": [
+      0.001,
+      0.1
+    ],
+    "out_of_range": 0,
+    "out_of_range_indexes": []
+  }
+}
