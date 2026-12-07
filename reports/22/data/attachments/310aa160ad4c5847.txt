@@ -1,0 +1,11 @@
+=== greenlee | 20261207T121714322Z_greenlee_f87e5910 | PASSED ===
+Plan        20 readings @ 10 Hz (2 s), overrun policy: skip
+Collection  20/20 ok (100.0%), 0 connection / 0 protocol errors, 0 missed
+Timing      achieved 10 Hz | jitter p95 0.00453 ms | latency mean 0.35 ms
+Statistics  mean 0.636381 | median 0.0967753 | std 2.23243 | min 0.0190912 | max 10.1045 [A]
+Precision   CV 350.8% | 95% CI [-0.408417, 1.68118] | p05 0.0313301 | p95 1.08486 | IQR 0.143046 | outliers 2
+Consistency drift 198.8% | half-to-half 816.1% | out of control 1
+  [PASS] success_rate: 100.0% of 20 slots OK (min 95%); 0 connection, 0 protocol, 0 missed
+  [PASS] min_valid_samples: 20 valid readings (min 2)
+  [PASS] values_in_expected_range: 0 reading(s) outside [0.01, 100.0]
+Archived    /home/runner/work/Ammeter-Testing-Exercise/Ammeter-Testing-Exercise/results/runs/20261207T121714322Z_greenlee_f87e5910

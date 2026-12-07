@@ -1,0 +1,10 @@
+=== entes | 20261207T121730570Z_entes_c0b4b39b | PASSED ===
+Plan        5 readings @ 10 Hz (0.5 s), overrun policy: skip
+Collection  5/5 ok (100.0%), 0 connection / 0 protocol errors, 0 missed
+Timing      achieved 9.9999 Hz | jitter p95 0.00502 ms | latency mean 0.311 ms
+Statistics  mean 43.192 | median 38.7674 | std 17.8738 | min 24.5588 | max 63.9339 [A]
+Precision   CV 41.4% | 95% CI [21.0024, 65.3817] | p05 25.4245 | p95 63.1097 | IQR 30.9258 | outliers 0
+Consistency drift 71.4% | half-to-half 46.1% | out of control 0
+  [PASS] success_rate: 100.0% of 5 slots OK (min 95%); 0 connection, 0 protocol, 0 missed
+  [PASS] min_valid_samples: 5 valid readings (min 2)
+  [PASS] values_in_expected_range: 0 reading(s) outside [5.0, 200.0]
