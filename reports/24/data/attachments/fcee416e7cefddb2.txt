@@ -1,0 +1,24 @@
+Run ID                                   Status          Mean         Std      CV  Success
+20261203T080238098Z_greenlee_2ae39fae    passed      0.656655     1.87131    285%     100%
+20261203T080536621Z_greenlee_d5304720    passed      0.420896    0.579498    138%     100%
+20261203T084741255Z_greenlee_be9148ed    passed      0.265653    0.267068    101%     100%
+20261203T084958349Z_greenlee_bbe18eba    passed      0.172556     0.23734    138%     100%
+20261203T085550543Z_greenlee_50da0f50    passed       2.63832     11.3189    429%     100%
+20261203T090814236Z_greenlee_72a768fb    passed      0.244716    0.265414    108%     100%
+20261203T093753618Z_greenlee_fe2f452a    passed      0.362494    0.495743    137%     100%
+20261203T093848706Z_greenlee_e6bc5191    passed      0.225087     0.28493    127%     100%
+20261203T094929710Z_greenlee_9f2c11dc    passed      0.163841    0.169711    104%     100%
+20261203T095904236Z_greenlee_6ef000d1    passed      0.130673    0.153031    117%     100%
+20261203T115647971Z_greenlee_12f12e55    passed      0.138582    0.232842    168%     100%
+20261203T121139935Z_greenlee_92ed1588    passed      0.180562    0.244189    135%     100%
+20261203T121814124Z_greenlee_23bf4f3c    passed      0.614658     1.39645    227%     100%
+20261203T134823171Z_greenlee_df51fa07    passed      0.155099    0.186718    120%     100%
+20261203T141129602Z_greenlee_1bbdec59    passed       0.16878    0.285932    169%     100%
+20261204T134522322Z_greenlee_895d6f99    passed      0.236146    0.312422    132%     100%
+20261205T111800474Z_greenlee_7233f497    passed      0.358932    0.826937    230%     100%
+20261206T110239744Z_greenlee_70376eb4    passed      0.190711    0.285204    150%     100%
+20261207T121714322Z_greenlee_f87e5910    passed      0.636381     2.23243    351%     100%
+20261208T134601909Z_greenlee_7e9223e8    passed      0.367078    0.885431    241%     100%
+20261209T153957015Z_greenlee_7c8a8d7c    passed       1.34908      5.4432    403%     100%  <- this run
+
+Historical mean of run means: 0.416391 (std 0.549188, 20 runs); this run: 1.34908

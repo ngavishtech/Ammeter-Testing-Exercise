@@ -1,0 +1,11 @@
+=== entes | 20261209T154019127Z_entes_5872999b | FAILED ===
+Plan        30 readings @ 20 Hz (1.5 s), overrun policy: skip
+Collection  30/30 ok (100.0%), 0 connection / 0 protocol errors, 0 missed
+Timing      achieved 20 Hz | jitter p95 0.00423 ms | latency mean 0.727 ms
+Statistics  mean 664.551 | median 61.9367 | std 1607.24 | min 12.7459 | max 7176.84 [A]
+Precision   CV 241.9% | 95% CI [64.4657, 1264.64] | p05 17.5307 | p95 3678.93 | IQR 104.821 | outliers 5
+Consistency drift 61.4% | half-to-half 49.7% | out of control 1
+Faults      profile 'spikes' injected: spike 5 (25 requests untouched)
+  [PASS] success_rate: 100.0% of 30 slots OK (min 95%); 0 connection, 0 protocol, 0 missed
+  [PASS] min_valid_samples: 30 valid readings (min 2)
+  [FAIL] values_in_expected_range: 5 reading(s) outside [5.0, 200.0]
