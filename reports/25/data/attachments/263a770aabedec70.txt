@@ -1,0 +1,1 @@
+WARNING  src.testing.test_framework:test_framework.py:51 Visualization enabled but matplotlib is not installed (pip install -r requirements-viz.txt) - continuing without charts
