@@ -1,0 +1,42 @@
+=== Accuracy assessment ===
+
+Precision on real runs (ACC-4)
+Ammeter    n      CV        95% CI +-   SEM        
+---------------------------------------------------
+greenlee   10     200.6%    143.5%      0.186158   
+entes      10     85.5%     61.2%       15.6743    
+circutor   10     48.8%     34.9%       0.00525399 
+  Note: on emulators this spread is the emulated signal itself (inputs are random by design),
+  not instrument noise - instrument error is isolated by the reference bench below.
+
+Conformance to each device's theoretical model (ACC-1)
+Ammeter    Model mean   Bias      z        Consistent
+-----------------------------------------------------
+greenlee   0.3803       -22.8%    -0.466   yes       
+entes      68.75        -15.7%    -0.688   yes       
+circutor   0.03025      12.5%     0.718    yes       
+
+Reference bench (ACC-2): levels [10, 50, 90] % of range, 20 readings each, tolerance +-2 %
+Ammeter    Bias      Noise SD   RMSE      Worst     In tol.   Fit gain   Fit offset 
+------------------------------------------------------------------------------------
+greenlee   0.7%      1.6%       1.8%      5.5%      75.0%     0.7%       0.0145     
+entes      -2.4%     0.5%       2.5%      3.5%      11.7%     -2.5%      0.0622     
+circutor   2.2%      1.9%       2.9%      5.6%      58.3%     0.1%       0.000553   
+
+Agreement between devices, reading / reference (Bland-Altman, ACC-1)
+Pair                    Mean diff   95% limits              Within 
+-------------------------------------------------------------------
+greenlee vs entes       0.0317      [-0.00126, 0.0646]      95.0%  
+greenlee vs circutor    -0.0148     [-0.0662, 0.0367]       98.3%  
+entes vs circutor       -0.0464     [-0.0852, -0.00771]     100.0% 
+
+Reliability ranking (ACC-3), weights {'accuracy': 0.4, 'precision': 0.3, 'availability': 0.2, 'timing': 0.1}
+#    Ammeter    Score    Lost: accuracy   precision   availability   timing 
+----------------------------------------------------------------------------
+1    greenlee   76.0     0.0              24.0        0.0            0.0    
+2    entes      60.0     40.0             0.0         0.0            0.0    
+3    circutor   35.5     34.5             30.0        0.0            0.0    
+  Penalty points: share of 100 lost per criterion (accuracy = |bench bias|, precision = bench noise,
+  availability = failed slots in the real run, timing = jitter p95 in the real run).
+
+Most reliable measurement method: greenlee
