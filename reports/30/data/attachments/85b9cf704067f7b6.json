@@ -1,0 +1,74 @@
+{
+  "status": "passed",
+  "checks": [
+    {
+      "name": "success_rate",
+      "passed": true,
+      "detail": "100.0% of 20 slots OK (min 95%); 0 connection, 0 protocol, 0 missed"
+    },
+    {
+      "name": "min_valid_samples",
+      "passed": true,
+      "detail": "20 valid readings (min 2)"
+    },
+    {
+      "name": "values_in_expected_range",
+      "passed": true,
+      "detail": "0 reading(s) outside [0.001, 0.1]"
+    }
+  ],
+  "unit": "A",
+  "statistics": {
+    "count": 20,
+    "mean": 0.03623576155022081,
+    "median": 0.03624082346455393,
+    "std": 0.0108053936930371,
+    "min": 0.020674673835643025,
+    "max": 0.05392297263319356,
+    "range": 0.033248298797550535,
+    "cv_pct": 29.81969532518699,
+    "sem": 0.002416159482127845,
+    "ci95_low": 0.03117873975412723,
+    "ci95_high": 0.04129278334631439,
+    "p05": 0.022861801854812146,
+    "p25": 0.027001707447461318,
+    "p75": 0.04479192210762352,
+    "p95": 0.05234390458649475,
+    "iqr": 0.0177902146601622,
+    "outliers": 0
+  },
+  "timing": {
+    "slots": 20,
+    "ok": 20,
+    "connection_errors": 0,
+    "protocol_errors": 0,
+    "missed": 0,
+    "success_rate": 1.0,
+    "planned_frequency_hz": 10.0,
+    "achieved_frequency_hz": 9.999991400007515,
+    "frequency_error_pct": 8.599992485258667e-05,
+    "elapsed_s": 1.900406156000031,
+    "latency_mean_ms": 0.3818360499906248,
+    "latency_p95_ms": 0.4128185499382653,
+    "latency_max_ms": 0.4203150000421374,
+    "jitter_mean_ms": 0.003350200057579411,
+    "jitter_p95_ms": 0.004641650004771902,
+    "jitter_max_ms": 0.005129000078318846
+  },
+  "consistency": {
+    "drift_per_sample": 2.5186778365156504e-05,
+    "drift_pct_of_mean": 1.3206533227533546,
+    "half_change_pct": -1.746551124665709,
+    "control_low": 0.0038195804711095085,
+    "control_high": 0.06865194262933211,
+    "out_of_control": 0
+  },
+  "range": {
+    "expected": [
+      0.001,
+      0.1
+    ],
+    "out_of_range": 0,
+    "out_of_range_indexes": []
+  }
+}

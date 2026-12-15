@@ -1,0 +1,11 @@
+=== circutor | 20261215T221923637Z_circutor_2e0ba8b5 | PASSED ===
+Plan        20 readings @ 10 Hz (2 s), overrun policy: skip
+Collection  20/20 ok (100.0%), 0 connection / 0 protocol errors, 0 missed
+Timing      achieved 10 Hz | jitter p95 0.00464 ms | latency mean 0.382 ms
+Statistics  mean 0.0362358 | median 0.0362408 | std 0.0108054 | min 0.0206747 | max 0.053923 [A]
+Precision   CV 29.8% | 95% CI [0.0311787, 0.0412928] | p05 0.0228618 | p95 0.0523439 | IQR 0.0177902 | outliers 0
+Consistency drift 1.3% | half-to-half -1.7% | out of control 0
+  [PASS] success_rate: 100.0% of 20 slots OK (min 95%); 0 connection, 0 protocol, 0 missed
+  [PASS] min_valid_samples: 20 valid readings (min 2)
+  [PASS] values_in_expected_range: 0 reading(s) outside [0.001, 0.1]
+Archived    /home/runner/work/Ammeter-Testing-Exercise/Ammeter-Testing-Exercise/results/runs/20261215T221923637Z_circutor_2e0ba8b5
