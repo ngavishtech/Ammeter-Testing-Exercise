@@ -1,0 +1,74 @@
+{
+  "status": "passed",
+  "checks": [
+    {
+      "name": "success_rate",
+      "passed": true,
+      "detail": "100.0% of 20 slots OK (min 95%); 0 connection, 0 protocol, 0 missed"
+    },
+    {
+      "name": "min_valid_samples",
+      "passed": true,
+      "detail": "20 valid readings (min 2)"
+    },
+    {
+      "name": "values_in_expected_range",
+      "passed": true,
+      "detail": "0 reading(s) outside [0.001, 0.1]"
+    }
+  ],
+  "unit": "A",
+  "statistics": {
+    "count": 20,
+    "mean": 0.030382914492042983,
+    "median": 0.02198875871940415,
+    "std": 0.01841719820085892,
+    "min": 0.007784566007075995,
+    "max": 0.06470868390919894,
+    "range": 0.05692411790212295,
+    "cv_pct": 60.61695696007775,
+    "sem": 0.0041182107132207366,
+    "ci95_low": 0.02176349946927198,
+    "ci95_high": 0.039002329514813985,
+    "p05": 0.010551698168706321,
+    "p25": 0.0161339002231753,
+    "p75": 0.044457845765030035,
+    "p95": 0.06024344213566026,
+    "iqr": 0.028323945541854734,
+    "outliers": 0
+  },
+  "timing": {
+    "slots": 20,
+    "ok": 20,
+    "connection_errors": 0,
+    "protocol_errors": 0,
+    "missed": 0,
+    "success_rate": 1.0,
+    "planned_frequency_hz": 10.0,
+    "achieved_frequency_hz": 9.999994042108813,
+    "frequency_error_pct": 5.9578911866253754e-05,
+    "elapsed_s": 1.9003385710000202,
+    "latency_mean_ms": 0.27772825001477486,
+    "latency_p95_ms": 0.3742941500092912,
+    "latency_max_ms": 0.48749900003031144,
+    "jitter_mean_ms": 0.0019249999950801677,
+    "jitter_p95_ms": 0.0027448999958046287,
+    "jitter_max_ms": 0.003255999990736669
+  },
+  "consistency": {
+    "drift_per_sample": -0.0010576821135560696,
+    "drift_pct_of_mean": -66.14230561333501,
+    "half_change_pct": -47.076361554880144,
+    "control_low": -0.02486868011053377,
+    "control_high": 0.08563450909461974,
+    "out_of_control": 0
+  },
+  "range": {
+    "expected": [
+      0.001,
+      0.1
+    ],
+    "out_of_range": 0,
+    "out_of_range_indexes": []
+  }
+}

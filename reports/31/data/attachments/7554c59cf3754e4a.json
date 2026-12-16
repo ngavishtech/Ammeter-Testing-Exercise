@@ -1,0 +1,17 @@
+{
+  "expect": [
+    "passed",
+    "degraded"
+  ],
+  "ammeters": null,
+  "faults": null,
+  "overrides": {
+    "testing": {
+      "sampling": {
+        "measurements_count": 5,
+        "total_duration_seconds": null,
+        "sampling_frequency_hz": 10
+      }
+    }
+  }
+}
