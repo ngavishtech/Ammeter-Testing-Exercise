@@ -1,0 +1,11 @@
+=== entes | 20261217T085950548Z_entes_5d623a15 | PASSED ===
+Plan        20 readings @ 10 Hz (2 s), overrun policy: skip
+Collection  20/20 ok (100.0%), 0 connection / 0 protocol errors, 0 missed
+Timing      achieved 10 Hz | jitter p95 0.00488 ms | latency mean 0.434 ms
+Statistics  mean 71.7328 | median 73.7225 | std 31.8319 | min 20.969 | max 127.95 [A]
+Precision   CV 44.4% | 95% CI [56.8351, 86.6304] | p05 27.2512 | p95 124.851 | IQR 49.1967 | outliers 0
+Consistency drift 24.8% | half-to-half 8.0% | out of control 0
+  [PASS] success_rate: 100.0% of 20 slots OK (min 95%); 0 connection, 0 protocol, 0 missed
+  [PASS] min_valid_samples: 20 valid readings (min 2)
+  [PASS] values_in_expected_range: 0 reading(s) outside [5.0, 200.0]
+Archived    /home/runner/work/Ammeter-Testing-Exercise/Ammeter-Testing-Exercise/results/runs/20261217T085950548Z_entes_5d623a15
