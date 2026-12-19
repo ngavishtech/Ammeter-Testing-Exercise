@@ -1,0 +1,74 @@
+{
+  "status": "passed",
+  "checks": [
+    {
+      "name": "success_rate",
+      "passed": true,
+      "detail": "100.0% of 20 slots OK (min 95%); 0 connection, 0 protocol, 0 missed"
+    },
+    {
+      "name": "min_valid_samples",
+      "passed": true,
+      "detail": "20 valid readings (min 2)"
+    },
+    {
+      "name": "values_in_expected_range",
+      "passed": true,
+      "detail": "0 reading(s) outside [0.001, 0.1]"
+    }
+  ],
+  "unit": "A",
+  "statistics": {
+    "count": 20,
+    "mean": 0.0308954486737562,
+    "median": 0.028731931147461684,
+    "std": 0.014703410315940638,
+    "min": 0.00876467699964936,
+    "max": 0.0503176321738778,
+    "range": 0.04155295517422844,
+    "cv_pct": 47.590861913684684,
+    "sem": 0.0032877824967514927,
+    "ci95_low": 0.024014119908055326,
+    "ci95_high": 0.03777677743945707,
+    "p05": 0.00902999395959512,
+    "p25": 0.021412014277550965,
+    "p75": 0.04621072697917957,
+    "p95": 0.04986993105871736,
+    "iqr": 0.024798712701628606,
+    "outliers": 0
+  },
+  "timing": {
+    "slots": 20,
+    "ok": 20,
+    "connection_errors": 0,
+    "protocol_errors": 0,
+    "missed": 0,
+    "success_rate": 1.0,
+    "planned_frequency_hz": 10.0,
+    "achieved_frequency_hz": 9.999998831579108,
+    "frequency_error_pct": 1.1684208924833683e-05,
+    "elapsed_s": 1.9003468370000007,
+    "latency_mean_ms": 0.33596289999913154,
+    "latency_p95_ms": 0.3674072500022163,
+    "latency_max_ms": 0.39672899999487754,
+    "jitter_mean_ms": 0.0027234999996864073,
+    "jitter_p95_ms": 0.003343349996209888,
+    "jitter_max_ms": 0.0033500000014008435
+  },
+  "consistency": {
+    "drift_per_sample": -0.00074633986273659,
+    "drift_pct_of_mean": -45.89820831454908,
+    "half_change_pct": -23.624682888083875,
+    "control_low": -0.01321478227406572,
+    "control_high": 0.07500567962157811,
+    "out_of_control": 0
+  },
+  "range": {
+    "expected": [
+      0.001,
+      0.1
+    ],
+    "out_of_range": 0,
+    "out_of_range_indexes": []
+  }
+}
