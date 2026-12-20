@@ -1,0 +1,74 @@
+{
+  "status": "passed",
+  "checks": [
+    {
+      "name": "success_rate",
+      "passed": true,
+      "detail": "100.0% of 20 slots OK (min 95%); 0 connection, 0 protocol, 0 missed"
+    },
+    {
+      "name": "min_valid_samples",
+      "passed": true,
+      "detail": "20 valid readings (min 2)"
+    },
+    {
+      "name": "values_in_expected_range",
+      "passed": true,
+      "detail": "0 reading(s) outside [0.01, 100.0]"
+    }
+  ],
+  "unit": "A",
+  "statistics": {
+    "count": 20,
+    "mean": 0.14413819376328293,
+    "median": 0.07074021051700871,
+    "std": 0.2464617081302123,
+    "min": 0.019005692897950212,
+    "max": 1.1648699162182021,
+    "range": 1.1458642233202518,
+    "cv_pct": 170.98986860829856,
+    "sem": 0.05511051332298672,
+    "ci95_low": 0.028791889378271734,
+    "ci95_high": 0.2594844981482941,
+    "p05": 0.037209893257629106,
+    "p25": 0.057120643288278525,
+    "p75": 0.13096466539652601,
+    "p95": 0.25722305223935155,
+    "iqr": 0.07384402210824749,
+    "outliers": 1
+  },
+  "timing": {
+    "slots": 20,
+    "ok": 20,
+    "connection_errors": 0,
+    "protocol_errors": 0,
+    "missed": 0,
+    "success_rate": 1.0,
+    "planned_frequency_hz": 10.0,
+    "achieved_frequency_hz": 9.999993715793433,
+    "frequency_error_pct": 6.284206566675721e-05,
+    "elapsed_s": 1.9004145149999943,
+    "latency_mean_ms": 0.37942765000167356,
+    "latency_p95_ms": 0.4062638000036145,
+    "latency_max_ms": 0.4101360000134946,
+    "jitter_mean_ms": 0.003702549995605875,
+    "jitter_p95_ms": 0.004411249990825261,
+    "jitter_max_ms": 0.0045870000008052525
+  },
+  "consistency": {
+    "drift_per_sample": 0.016048938542326516,
+    "drift_pct_of_mean": 211.5538042643907,
+    "half_change_pct": 132.19044383436628,
+    "control_low": -0.5952469306273539,
+    "control_high": 0.8835233181539198,
+    "out_of_control": 1
+  },
+  "range": {
+    "expected": [
+      0.01,
+      100.0
+    ],
+    "out_of_range": 0,
+    "out_of_range_indexes": []
+  }
+}
