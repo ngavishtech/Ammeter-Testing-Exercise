@@ -1,0 +1,78 @@
+{
+  "run_id": "20261224T093515455Z_greenlee_795f6039",
+  "ammeter": "greenlee",
+  "status": "passed",
+  "checks": [
+    {
+      "name": "success_rate",
+      "passed": true,
+      "detail": "100.0% of 20 slots OK (min 95%); 0 connection, 0 protocol, 0 missed"
+    },
+    {
+      "name": "min_valid_samples",
+      "passed": true,
+      "detail": "20 valid readings (min 2)"
+    },
+    {
+      "name": "values_in_expected_range",
+      "passed": true,
+      "detail": "0 reading(s) outside [0.01, 100.0]"
+    }
+  ],
+  "summary": {
+    "unit": "A",
+    "statistics": {
+      "count": 20,
+      "mean": 0.5650742248494572,
+      "median": 0.1424063227196974,
+      "std": 1.1018222705619838,
+      "min": 0.08970402796425989,
+      "max": 4.864301205132711,
+      "range": 4.7745971771684514,
+      "cv_pct": 194.9871755087613,
+      "sem": 0.2463749496099761,
+      "ci95_low": 0.049411455315777286,
+      "ci95_high": 1.080736994383137,
+      "p05": 0.0899210480327715,
+      "p25": 0.10315344158417937,
+      "p75": 0.3857129915167152,
+      "p95": 1.9877751441063292,
+      "iqr": 0.2825595499325358,
+      "outliers": 4
+    },
+    "timing": {
+      "slots": 20,
+      "ok": 20,
+      "connection_errors": 0,
+      "protocol_errors": 0,
+      "missed": 0,
+      "success_rate": 1.0,
+      "planned_frequency_hz": 10.0,
+      "achieved_frequency_hz": 10.00000063684215,
+      "frequency_error_pct": 6.368421505698052e-06,
+      "elapsed_s": 1.9003261559999984,
+      "latency_mean_ms": 0.3615256500001607,
+      "latency_p95_ms": 0.40046304999989957,
+      "latency_max_ms": 0.4327259999996613,
+      "jitter_mean_ms": 0.0033857999990630216,
+      "jitter_p95_ms": 0.004815649999700966,
+      "jitter_max_ms": 0.004828000001566579
+    },
+    "consistency": {
+      "drift_per_sample": 0.03362853455399757,
+      "drift_pct_of_mean": 113.07225288787079,
+      "half_change_pct": 134.2155260763603,
+      "control_low": -2.740392586836494,
+      "control_high": 3.8705410365354087,
+      "out_of_control": 1
+    },
+    "range": {
+      "expected": [
+        0.01,
+        100.0
+      ],
+      "out_of_range": 0,
+      "out_of_range_indexes": []
+    }
+  }
+}
